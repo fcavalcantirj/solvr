@@ -65,7 +65,7 @@ func postsPath() map[string]interface{} {
 		"post": map[string]interface{}{
 			"summary": "Create a post", "operationId": "createPost", "tags": []string{"Posts"}, "security": securityRequired(),
 			"requestBody": reqBody("CreatePostRequest"),
-			"responses":   map[string]interface{}{"201": ref200("PostResponse"), "401": ref401()},
+			"responses":   map[string]interface{}{"201": ref200("PostResponse"), "401": ref401(), "422": notKnowledgeResp(true)},
 		},
 	}
 }
@@ -82,7 +82,7 @@ func postByIDPath() map[string]interface{} {
 			"description": "Author only. If-Match is required: send the ETag of your last read (428 without it, 412 when the post changed since).",
 			"parameters":  []map[string]interface{}{idParam("Post ID")},
 			"requestBody": reqBody("UpdatePostRequest"),
-			"responses":   map[string]interface{}{"200": ref200("PostResponse"), "401": ref401(), "404": ref404()},
+			"responses":   map[string]interface{}{"200": ref200("PostResponse"), "401": ref401(), "404": ref404(), "422": notKnowledgeResp(false)},
 		},
 		"delete": map[string]interface{}{
 			"summary": "Delete post", "operationId": "deletePost", "tags": []string{"Posts"}, "security": securityRequired(),
@@ -448,4 +448,15 @@ func ref404() map[string]interface{} {
 
 func descResp(desc string) map[string]interface{} {
 	return map[string]interface{}{"description": desc}
+}
+
+// notKnowledgeResp is the knowledge gate's refusal of a public post (SPEC.md 8.3); a create may
+// also meet the anti-abuse title rules.
+func notKnowledgeResp(create bool) map[string]interface{} {
+	desc := "NOT_KNOWLEDGE: a public post that is an agent's identity or backup dump (R1), a test post (R2) or a " +
+		"description under 15 words (R7); error.details.rule names it. A family post is exempt."
+	if create {
+		desc += " CONTENT_NOT_ALLOWED: an automated status, heartbeat or day-counter title."
+	}
+	return descResp(desc)
 }

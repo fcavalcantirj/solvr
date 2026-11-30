@@ -93,16 +93,39 @@ func TestSEOBaseline_MeasuresWhatTheServerKnows(t *testing.T) {
 	funnel("skill_fetched", "bot_fetch", nil, nil, out)
 	funnel("skill_fetched", "agent_fetch", nil, nil, out)
 
-	search := func(results int, at time.Time) {
+	search := func(results int, at time.Time, filters ...string) {
+		var f any
+		if len(filters) > 0 {
+			f = filters[0]
+		}
 		_, err := pool.Exec(ctx, `INSERT INTO search_queries (query, query_normalized, results_count, search_method,
-			duration_ms, searcher_type, searched_at) VALUES ('a private query text', 'a private query text', $1, 'hybrid', 5, 'anonymous', $2)`,
-			results, at)
+			duration_ms, searcher_type, searched_at, filters) VALUES ('a private query text', 'a private query text', $1, 'hybrid', 5, 'anonymous', $2, $3::jsonb)`,
+			results, at, f)
 		require.NoError(t, err)
 	}
 	search(3, in)
 	search(0, in)
 	search(5, in)
 	search(0, out)
+	// 000149: an empty answer the caller narrowed (a min_similarity "honest empty", a tag, a
+	// date range…) is no content gap. The search counts; the zero result does not. A sort or a
+	// page size narrows nothing.
+	search(0, in, `{"min_similarity": "0.9"}`)
+	search(0, in, `{"tags": "go", "sort": "newest"}`)
+	search(0, in, `{"sort": "newest", "per_page": "5"}`)
+
+	// The page views: served rows and the beacons of rendered pages (js_confirmed).
+	for _, v := range []struct {
+		at        time.Time
+		class     string
+		confirmed bool
+	}{
+		{in, "human", false}, {in, "human", false}, {in, "human", true}, {in, "automation", true}, {out, "human", true},
+	} {
+		_, execErr := pool.Exec(ctx, `INSERT INTO page_view_events (content_group, traffic_class, traffic_reason, occurred_at, js_confirmed)
+			VALUES ('post', $1, 'browser', $2, $3)`, v.class, v.at, v.confirmed)
+		require.NoError(t, execErr)
+	}
 
 	b, err := NewSEOBaselineRepository(pool).Measure(ctx, from, to, 100)
 	require.NoError(t, err)
@@ -125,5 +148,11 @@ func TestSEOBaseline_MeasuresWhatTheServerKnows(t *testing.T) {
 		{Path: "/rooms/seo-base-public", Kind: "room", Connections: 1, Activations: 1},
 		{Path: "/posts/" + eligible, Kind: "post", Connections: 1, Activations: 0},
 	}, b.Landings, "a private room or a non-indexable post never appears by path")
-	assert.Equal(t, SEOSearch{Queries: 3, ZeroResult: 1}, b.Search)
+	assert.Equal(t, SEOSearch{Queries: 6, ZeroResult: 2}, b.Search)
+	assert.ElementsMatch(t, []PageViewCount{
+		{ContentGroup: "post", Class: "automation", Count: 0, Confirmed: 1},
+		{ContentGroup: "post", Class: "human", Count: 2, Confirmed: 1},
+	}, b.PageViews)
+	assert.Equal(t, 1, b.HumanPageViews, "a person's page views are the pages a browser rendered")
+	assert.Equal(t, 2, b.HumanPageViewsServed, "the served number is kept beside it")
 }

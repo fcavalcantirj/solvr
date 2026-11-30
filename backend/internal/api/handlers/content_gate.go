@@ -29,7 +29,8 @@ func refuseContent(w http.ResponseWriter, err error) bool {
 	return true
 }
 
-// SetContentGate runs the anti-abuse content checks on POST /v1/posts.
+// SetContentGate runs the anti-abuse content checks and the knowledge gate on POST /v1/posts and
+// on PATCH /v1/posts/{id} (the knowledge gate only).
 func (h *PostsHandler) SetContentGate(g *contentgate.Gate) { h.contentGate = g }
 
 // SetContentGate runs the anti-abuse content checks on POST /v1/posts/{id}/replies.
@@ -38,7 +39,8 @@ func (h *RepliesHandler) SetContentGate(g *contentgate.Gate) { h.contentGate = g
 // SetContentGate runs the anti-abuse content checks on blog post creates.
 func (h *BlogHandler) SetContentGate(g *contentgate.Gate) { h.contentGate = g }
 
-// SetContentGate runs the anti-abuse content checks on a room's save-as-post.
+// SetContentGate runs the anti-abuse content checks and the knowledge gate on a room's
+// save-as-post, and the knowledge gate on its owner's publish.
 func (h *RoomSavePostHandler) SetContentGate(g *contentgate.Gate) { h.contentGate = g }
 
 // PostModerator starts asynchronous moderation of a pending_review post

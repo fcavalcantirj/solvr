@@ -126,7 +126,7 @@ func seedRouteProbeData(ctx context.Context, t *testing.T, pool *db.Pool) routeP
 			                   publication_state, moderation_state, visibility)
 			VALUES ($1, $4, $5, ARRAY['probe'], 'open', $2, $3, 'published', 'approved', 'public')
 			RETURNING id::text`, typ, authorType, authorID,
-			"Route probe "+typ, "A "+typ+" the route probe reads through every route").Scan(&id))
+			"Route probe "+typ, "A "+typ+" the route probe reads through every route, written long enough to pass the knowledge gate").Scan(&id))
 		fx.posts[typ] = id
 		var native, migrated string
 		must("native reply", pool.QueryRow(ctx, `

@@ -335,6 +335,7 @@ func (h *SearchHandler) Search(w http.ResponseWriter, r *http.Request) {
 			Entry:           entry,
 			TrafficClass:    string(trafficClass),
 			TrafficReason:   string(trafficReason),
+			Filters:         searchFiltersOf(r.URL.Query()),
 		}
 		if opts.Type != "" {
 			sq.TypeFilter = &opts.Type

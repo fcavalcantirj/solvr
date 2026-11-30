@@ -43,7 +43,7 @@ func TestModerateContent_AntiAbuseRulesAndAuthorTitles(t *testing.T) {
 	if system != contentModerationSystemPrompt {
 		t.Fatal("the system prompt must stay the static constant (prompt caching)")
 	}
-	for _, rule := range []string{"6. AUTOMATED REPORTS", "heartbeat or watchdog", "templated day or milestone series", "7. REPEATS"} {
+	for _, rule := range []string{"6. AUTOMATED REPORTS", "heartbeat or watchdog", "templated day or milestone series", "7. REPEATS", "8. KNOWLEDGE", "NOT_KNOWLEDGE", "identity, persona, soul or memory file", "first-person diaries"} {
 		if !strings.Contains(system, rule) {
 			t.Errorf("system prompt lacks %q", rule)
 		}

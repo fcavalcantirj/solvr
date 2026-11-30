@@ -5,7 +5,9 @@
 //   - the day-counter series rule: a templated day counter ("47-Day …", "day 73.9", "64.87天")
 //     is refused once the same author already has such a title;
 //   - same-author repeats: a post title (digits normalized) or a contribution body the same
-//     author already has live, on any post.
+//     author already has live, on any post;
+//   - the knowledge gate (knowledge.go, 360 audit 2026-11-30): a public post that is an identity
+//     or backup dump, a test post, or near-empty is refused with 422 NOT_KNOWLEDGE.
 //
 // It sits apart from package services because handlers must call it and services imports
 // handlers.
@@ -95,6 +97,8 @@ type Store interface {
 // Gate runs the checks. A nil *Gate admits everything.
 type Gate struct {
 	store Store
+	// knowledgeMinWords is the knowledge gate's minimum description length (0: the default).
+	knowledgeMinWords int
 }
 
 // New creates a Gate over store.

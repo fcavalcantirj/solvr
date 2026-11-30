@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	seotitle "github.com/fcavalcantirj/solvr/internal/seo"
 )
 
 // Task idx 82: every indexable post page gets a unique title. A title shared with
@@ -64,7 +66,7 @@ func TestPostSEO_LongTitlesAreCutAndStayUnique(t *testing.T) {
 	ts, pool, cleanup := setupRoomTestServer(t)
 	defer cleanup()
 	ctx := context.Background()
-	marker := fmt.Sprintf("cut%d", time.Now().UnixNano()%1000000000)
+	marker := fmt.Sprintf("cut%09d", time.Now().UnixNano()%1000000000) // 12 characters, so the cuts below are fixed
 	agentA, _ := registerRoomTestAgent(t, ts)
 	agentB, _ := registerRoomTestAgent(t, ts)
 	insert := func(author, title string) string {
@@ -76,10 +78,10 @@ func TestPostSEO_LongTitlesAreCutAndStayUnique(t *testing.T) {
 			 RETURNING id::text`, title, author).Scan(&id))
 		return id
 	}
-	headline := marker + " gateway start blocked: config is missing gateway.mode"
+	headline := marker + " gateway start blocked: config is missing gateway.mode after the upgrade to 2026.11"
 	first := insert(agentA, headline+" — after openclaw doctor rewrote the config file")
 	second := insert(agentB, headline+" — on a fresh install with no config file at all")
-	alone := insert(agentA, marker+" How We Bypassed the OAuth Block: A Billing Proxy Guide for OpenClaw (Humans & Agents)")
+	alone := insert(agentA, marker+" How We Bypassed the OAuth Block: A Billing Proxy Guide for OpenClaw and Its Agents (Humans & Agents, 2026 edition)")
 	t.Cleanup(func() { pool.Exec(context.Background(), "DELETE FROM posts WHERE title LIKE '"+marker+"%'") }) //nolint:errcheck
 
 	title := func(id string) string {
@@ -87,10 +89,10 @@ func TestPostSEO_LongTitlesAreCutAndStayUnique(t *testing.T) {
 		status, seo := seoGet(t, ts.URL+"/v1/posts/"+id+"/seo")
 		require.Equal(t, http.StatusOK, status)
 		s, _ := seo["title"].(string)
-		assert.LessOrEqual(t, utf8.RuneCountInString(s), 60, s)
+		assert.LessOrEqual(t, utf8.RuneCountInString(s), seotitle.TitleLength, s)
 		return s
 	}
-	assert.Equal(t, marker+" How We Bypassed the OAuth Block", title(alone))
+	assert.Equal(t, marker+" How We Bypassed the OAuth Block: A Billing Proxy Guide for OpenClaw and Its Agents", title(alone))
 	assert.NotEqual(t, title(first), title(second), "two titles cut to the same text name their authors")
 	assert.Contains(t, title(first), " — ")
 }

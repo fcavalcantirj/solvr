@@ -192,7 +192,8 @@ func (h *RoomSavePostHandler) SaveAsPost(w http.ResponseWriter, r *http.Request)
 		IdempotencyKey:   keyPtr,
 	}
 
-	if refuseContent(w, h.contentGate.CheckPost(r.Context(), string(info.AuthorType), info.AuthorID, req.Title)) {
+	if refuseContent(w, h.contentGate.CheckKnowledge(post.Visibility, body)) ||
+		refuseContent(w, h.contentGate.CheckPost(r.Context(), string(info.AuthorType), info.AuthorID, req.Title)) {
 		return
 	}
 
@@ -298,6 +299,12 @@ func (h *RoomSavePostHandler) ApprovePublication(w http.ResponseWriter, r *http.
 	}
 	if post.SourceRoomID == nil || *post.SourceRoomID != room.ID.String() {
 		writePostsError(w, http.StatusBadRequest, "VALIDATION_ERROR", "post is not an outcome of this room")
+		return
+	}
+	// The knowledge gate (SPEC.md 8.3) also vets a draft saved before it existed, as it goes
+	// public; a retried approval of an outcome already submitted answers its state as before.
+	if post.Status == models.PostStatusDraft && post.PublicationState == models.PublicationDraft &&
+		refuseContent(w, h.contentGate.CheckKnowledge(post.Visibility, post.Description)) {
 		return
 	}
 	// Only an undecided draft is submitted; content moderation publishes it (anti-abuse D5c).

@@ -109,7 +109,7 @@ func TestModeration_RoomPublication(t *testing.T) {
 	t.Cleanup(func() { pool.Exec(context.Background(), "DELETE FROM rooms WHERE slug = $1", slug) }) //nolint:errcheck
 	save := func(title string) string {
 		got := gateCall(t, ts, key, "/v1/rooms/"+slug+"/save-as-post", fmt.Sprintf(
-			`{"title":%q,"summary":"An outcome summary long enough to pass the save-as-post validation %s."}`, title, uuid.NewString()))
+			`{"title":%q,"summary":"An outcome summary long enough to pass the save-as-post validation and the knowledge gate's word count %s."}`, title, uuid.NewString()))
 		require.Equal(t, http.StatusCreated, got.status, got.body)
 		return got.id
 	}

@@ -25,6 +25,9 @@ import (
 //	DELETE /v1/blog/{slug}/cover          the author removes it (authenticated, router_v1.go)
 //	POST /admin/posts/{id}/moderation     the operator's approve/reject on a post the automatic
 //	                                      moderation left pending (operator-only)
+//	POST /admin/posts/takedown            the operator takes posts that are not knowledge down,
+//	                                      reversibly (operator-only; 360 audit 2026-11-30)
+//	POST /admin/posts/{id}/restore        the operator undoes a takedown (operator-only)
 //	POST /admin/blog/{slug}/cover         draw a post's cover now (operator-only)
 //	POST /admin/blog/covers/backfill      draw the covers of the published posts without one
 //	                                      (operator-only; {"limit","dry_run"})
@@ -38,6 +41,7 @@ import (
 // hands the blog handler the maker.
 type contentOps struct {
 	decisions *handlers.PostModerationDecisionHandler
+	takedowns *handlers.PostTakedownHandler
 	covers    *handlers.BlogCoverHandler
 	maker     *handlers.CoverMaker // nil without OPENAI_API_KEY
 }
@@ -50,6 +54,7 @@ func newContentOps(pool *db.Pool) *contentOps {
 	postRepo := db.NewPostRepository(pool)
 	ops := &contentOps{
 		decisions: handlers.NewPostModerationDecisionHandler(&moderatedPosts{posts: postRepo, flags: db.NewContributionModerationRepository(pool)}),
+		takedowns: handlers.NewPostTakedownHandler(db.NewPostTakedownRepository(pool)),
 	}
 	coverStore := db.NewBlogCoverRepository(pool)
 	if key := os.Getenv("OPENAI_API_KEY"); key != "" {
@@ -114,6 +119,8 @@ func mountContentOpsAdminRoutes(r chi.Router, ops *contentOps, operatorOnly func
 		return
 	}
 	r.With(operatorOnly).Post("/admin/posts/{id}/moderation", ops.decisions.Decide)
+	r.With(operatorOnly).Post("/admin/posts/takedown", ops.takedowns.TakeDown)
+	r.With(operatorOnly).Post("/admin/posts/{id}/restore", ops.takedowns.Restore)
 	r.With(operatorOnly).Post("/admin/blog/{slug}/cover", ops.covers.Regenerate)
 	r.With(operatorOnly).Post("/admin/blog/covers/backfill", ops.covers.Backfill)
 }

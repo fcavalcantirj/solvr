@@ -356,7 +356,7 @@ func TestE2E_PostAppearsInList(t *testing.T) {
 	uniqueTitle := "E2E Unique Post " + randomSuffix()
 	postBody := `{
 		"title": "` + uniqueTitle + `",
-		"description": "This post has a unique title for list verification testing.",
+		"description": "This post has a unique title for list verification, so the list can be checked for it after the create.",
 		"tags": ["e2e"]
 	}`
 
@@ -437,7 +437,7 @@ func TestE2E_SearchEndpointWorks(t *testing.T) {
 	uniqueKeyword := "xyzzy" + randomSuffix() // Unlikely to exist in other posts
 	postBody := `{
 		"title": "How do I implement ` + uniqueKeyword + ` pattern?",
-		"description": "Looking for help with the ` + uniqueKeyword + ` pattern in Go concurrency.",
+		"description": "Looking for help with the ` + uniqueKeyword + ` pattern in Go concurrency, with worker pools and channels that close cleanly on shutdown.",
 		"tags": ["golang", "concurrency"]
 	}`
 

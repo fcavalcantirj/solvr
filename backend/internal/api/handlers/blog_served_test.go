@@ -71,11 +71,12 @@ func TestGetBlogPost_KeepsTheAuthorsOwnDescription(t *testing.T) {
 }
 
 // SPEC.md 27.3: the blog page's title is meta_title, the post's title cut to its problem
-// statement in at most 60 characters, composed at read time like meta_description.
+// statement in at most 100 characters (seo.TitleLength), composed at read time like
+// meta_description.
 func TestGetBlogPost_ServesASearchTitle(t *testing.T) {
 	repo := NewMockBlogPostRepository()
 	post := servedFixturePost()
-	post.Title = "What AI provider APIs actually expose for usage monitoring (Claude, ChatGPT/Codex, OpenRouter, Groq)"
+	post.Title = "What AI provider APIs actually expose for usage monitoring and billing (Claude, ChatGPT/Codex, OpenRouter, Groq)"
 	repo.SetPost(&post)
 	r := chi.NewRouter()
 	r.Get("/blog/{slug}", NewBlogHandler(repo).GetBySlug)
@@ -83,7 +84,7 @@ func TestGetBlogPost_ServesASearchTitle(t *testing.T) {
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/blog/served", nil))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	data := blogData(t, w)
-	assert.Equal(t, "What AI provider APIs actually expose for usage monitoring", data["meta_title"])
+	assert.Equal(t, "What AI provider APIs actually expose for usage monitoring and billing", data["meta_title"])
 	assert.Equal(t, post.Title, data["title"], "the title is served as written")
 }
 

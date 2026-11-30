@@ -10,12 +10,23 @@ import (
 // from. It reads the raw tables on purpose, the one report that does: it shows what the
 // counted_* views leave out and why, beside the consent-free page views and the request log.
 
-// PageViewCount is the page views of one kind of page from one class.
+// PageViewCount is the page views of one kind of page from one class: Count the views the web
+// server served, Confirmed the pages a browser rendered (its beacon, js_confirmed, 000149). They
+// are two measurements of one traffic and are never added together.
 type PageViewCount struct {
 	ContentGroup string `json:"content_group"`
 	Class        string `json:"traffic_class"`
 	Count        int    `json:"count"`
+	Confirmed    int    `json:"confirmed"`
 }
+
+// pageViewCountsSQL reads the page views of [$1, $2) by kind of page and class, served and
+// confirmed apart.
+const pageViewCountsSQL = `
+		SELECT content_group, traffic_class,
+		       count(*) FILTER (WHERE NOT js_confirmed)::int, count(*) FILTER (WHERE js_confirmed)::int
+		  FROM page_view_events
+		 WHERE occurred_at >= $1 AND occurred_at < $2 GROUP BY 1, 2 ORDER BY 1, 2`
 
 // FunnelTrafficCount is one funnel step's rows of one class and reason.
 type FunnelTrafficCount struct {
@@ -74,12 +85,10 @@ func (r *TrafficReportRepository) Summary(ctx context.Context, from, to time.Tim
 	s := &TrafficSummary{From: from, To: to, PageViews: []PageViewCount{}, Funnel: []FunnelTrafficCount{},
 		Searches: []SearchTrafficCount{}, Requests: []UAClassCount{}, Errors: []ErrorCodeCount{}}
 
-	if err := r.read(ctx, "pageviews", `
-		SELECT content_group, traffic_class, count(*)::int FROM page_view_events
-		 WHERE occurred_at >= $1 AND occurred_at < $2 GROUP BY 1, 2 ORDER BY 1, 2`,
+	if err := r.read(ctx, "pageviews", pageViewCountsSQL,
 		[]any{from, to}, func(scan func(...any) error) error {
 			var c PageViewCount
-			err := scan(&c.ContentGroup, &c.Class, &c.Count)
+			err := scan(&c.ContentGroup, &c.Class, &c.Count, &c.Confirmed)
 			s.PageViews = append(s.PageViews, c)
 			return err
 		}); err != nil {

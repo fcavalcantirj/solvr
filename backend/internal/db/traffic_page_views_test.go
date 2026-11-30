@@ -75,6 +75,68 @@ func TestTrafficRules_PageViewBurstFlagsOneSourcesMinute(t *testing.T) {
 	assert.Equal(t, map[string]int{"automation/page_view_burst": 6, "human/browser": 1}, f.viewLabels(burst))
 }
 
+// confirmedView is the web server's beacon for a page the browser rendered (js_confirmed,
+// 000149): since 000149 one real page load writes a served row and a confirmed row from the same
+// source key.
+func (f *trafficFixture) confirmedView(key *string, at time.Time) {
+	f.t.Helper()
+	_, err := f.pool.Exec(f.ctx, `
+		INSERT INTO page_view_events (content_group, traffic_class, traffic_reason, source_key, occurred_at, js_confirmed)
+		VALUES ('post', 'human', 'browser', $1, $2, true)`, key, at)
+	require.NoError(f.t, err)
+}
+
+func (f *trafficFixture) confirmedLabels(key *string) map[string]int {
+	f.t.Helper()
+	rows, err := f.pool.Query(f.ctx, `
+		SELECT traffic_class || '/' || COALESCE(traffic_reason, ''), count(*)::int FROM page_view_events
+		 WHERE source_key = $1 AND js_confirmed GROUP BY 1`, key)
+	require.NoError(f.t, err)
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var label string
+		var n int
+		require.NoError(f.t, rows.Scan(&label, &n))
+		out[label] = n
+	}
+	return out
+}
+
+// B4 counts only the served rows of a key's minute toward the threshold: a person who loads
+// three pages in a minute writes six rows (three served, three confirmed) and is no burst. A
+// minute with more served rows than the threshold is a burst, and its human rows of both kinds
+// become automation.
+func TestTrafficRules_PageViewBurstCountsOnlyServedRows(t *testing.T) {
+	f := newTrafficFixture(t)
+	minute := time.Date(2026, 11, 30, 13, 12, 0, 0, time.UTC)
+	person, script := str("dddddddddddddddd"), str("eeeeeeeeeeeeeeee")
+	for i := 0; i < 3; i++ { // three page loads: 3 served + 3 confirmed rows
+		at := minute.Add(time.Duration(i) * 10 * time.Second)
+		f.view(person, "human", at)
+		f.confirmedView(person, at.Add(time.Second))
+	}
+	for i := 0; i < PageViewBurstThreshold+1; i++ { // six served loads: a burst
+		at := minute.Add(time.Duration(i) * 5 * time.Second)
+		f.view(script, "human", at)
+		f.confirmedView(script, at.Add(time.Second))
+	}
+
+	run, err := NewTrafficRules(f.pool).Apply(f.ctx, minute.Add(-time.Hour), minute.Add(time.Hour), false)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]int{"human/browser": 6}, f.viewLabels(person), "three loads in a minute are a person's")
+	assert.Equal(t, map[string]int{"automation/page_view_burst": 12}, f.viewLabels(script))
+	assert.Equal(t, map[string]int{"automation/page_view_burst": 6}, f.confirmedLabels(script), "its confirmed rows are flagged too")
+	assert.Equal(t, 2*(PageViewBurstThreshold+1), run.Rules[RulePageViewBurst])
+	// The run's account keeps served and confirmed rows apart, never added together.
+	assert.ElementsMatch(t, []TrafficCount{
+		{Class: "human", Reason: "browser", Count: 3},
+		{Class: "human", Reason: "browser", Count: 3, Confirmed: true},
+		{Class: "automation", Reason: "page_view_burst", Count: 6},
+		{Class: "automation", Reason: "page_view_burst", Count: 6, Confirmed: true},
+	}, run.PageViews.After)
+}
+
 func TestTrafficRules_LegacyPageViewBurstJudgesKeylessRowsByTheMinute(t *testing.T) {
 	f := newTrafficFixture(t)
 	minute := time.Date(2026, 10, 26, 13, 12, 0, 0, time.UTC)

@@ -9,9 +9,11 @@ import (
 )
 
 // TitleLength is the longest title a content page (post, room, blog post) is given, in
-// characters: what a search result shows before it cuts the title. The page renders it as
-// its whole title, with no site name after it (SPEC.md 27.3).
-const TitleLength = 60
+// characters. It is not what a search result shows: Google cuts the displayed title itself,
+// while the whole statement still carries the words a query matches (2026-11-30: post titles
+// cut at 60 characters earned 0.22 % CTR at position 7.3, whole ones 0.91 % at 15.2). The page
+// renders it as its whole title, with no site name after it (SPEC.md 27.3).
+const TitleLength = 100
 
 // minClauseShare is the share of the limit (two thirds) the leading clauses of a long title
 // must fill to be kept whole; shorter ones would drop more of the problem than a cut at a word.

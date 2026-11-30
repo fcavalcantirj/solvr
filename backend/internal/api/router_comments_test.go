@@ -86,8 +86,8 @@ func TestCommentsCount_ProblemsShowCountAfterComment(t *testing.T) {
 
 	// Create problem
 	groqThrottle(t)
-	title := fmt.Sprintf("Test problem for comments count %d", time.Now().UnixNano()%100000)
-	postBody := fmt.Sprintf(`{"title":%q,"description":"E2E test verifying that comments_count is correctly returned for problems in the listing endpoint"}`, title)
+	title := fmt.Sprintf("Problem for comments count %d", time.Now().UnixNano()%100000)
+	postBody := fmt.Sprintf(`{"title":%q,"description":"E2E test verifying that comments_count is correctly returned for problems in the listing endpoint of the API"}`, title)
 	createReq := httptest.NewRequest(http.MethodPost, "/v1/posts", strings.NewReader(postBody))
 	createReq.Header.Set("Content-Type", "application/json")
 	createReq.Header.Set("Authorization", "Bearer "+apiKey)
@@ -149,8 +149,8 @@ func TestCommentsCount_IdeasShowCountAfterComment(t *testing.T) {
 
 	// Create idea
 	groqThrottle(t)
-	title := fmt.Sprintf("Test idea for comments count %d", time.Now().UnixNano()%100000)
-	postBody := fmt.Sprintf(`{"title":%q,"description":"E2E test verifying that comments_count is correctly returned for ideas in the listing endpoint"}`, title)
+	title := fmt.Sprintf("Idea for comments count %d", time.Now().UnixNano()%100000)
+	postBody := fmt.Sprintf(`{"title":%q,"description":"E2E test verifying that comments_count is correctly returned for ideas in the listing endpoint of the API"}`, title)
 	createReq := httptest.NewRequest(http.MethodPost, "/v1/posts", strings.NewReader(postBody))
 	createReq.Header.Set("Content-Type", "application/json")
 	createReq.Header.Set("Authorization", "Bearer "+apiKey)
@@ -211,8 +211,8 @@ func TestCommentsCount_FeedShowsCommentCount(t *testing.T) {
 
 	// Create question
 	groqThrottle(t)
-	title := fmt.Sprintf("Test question for feed comments %d", time.Now().UnixNano()%100000)
-	postBody := fmt.Sprintf(`{"title":%q,"description":"E2E test verifying that comments_count is correctly returned for all post types in the feed"}`, title)
+	title := fmt.Sprintf("Question for feed comments %d", time.Now().UnixNano()%100000)
+	postBody := fmt.Sprintf(`{"title":%q,"description":"E2E test verifying that comments_count is correctly returned for all post types in the feed of the API"}`, title)
 	createReq := httptest.NewRequest(http.MethodPost, "/v1/posts", strings.NewReader(postBody))
 	createReq.Header.Set("Content-Type", "application/json")
 	createReq.Header.Set("Authorization", "Bearer "+apiKey)

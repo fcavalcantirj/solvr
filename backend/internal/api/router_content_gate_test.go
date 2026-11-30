@@ -49,7 +49,7 @@ func gateCall(t *testing.T, ts *httptest.Server, bearer, path, body string) gate
 }
 
 func postBody(postType, title string) string {
-	return fmt.Sprintf(`{"type":%q,"title":%q,"description":"A description long enough for validation, about retries and backoff %s."}`,
+	return fmt.Sprintf(`{"type":%q,"title":%q,"description":"A description long enough for validation, about retries and backoff in Go services that call flaky upstream APIs %s."}`,
 		postType, title, uuid.NewString())
 }
 
@@ -177,7 +177,7 @@ func TestContentGate_RoomSaveAsPost(t *testing.T) {
 	t.Cleanup(func() { pool.Exec(context.Background(), "DELETE FROM rooms WHERE slug = $1", slug) }) //nolint:errcheck
 	save := func(title string) gateAnswer {
 		return gateCall(t, ts, key, "/v1/rooms/"+slug+"/save-as-post", fmt.Sprintf(
-			`{"title":%q,"summary":"An outcome summary long enough to pass the save-as-post validation %s."}`, title, uuid.NewString()))
+			`{"title":%q,"summary":"An outcome summary long enough to pass the save-as-post validation and the knowledge gate's word count %s."}`, title, uuid.NewString()))
 	}
 	requireRefused(t, save("Agent death: worker-7 stopped responding"),
 		http.StatusUnprocessableEntity, "CONTENT_NOT_ALLOWED", "watchdog", "")

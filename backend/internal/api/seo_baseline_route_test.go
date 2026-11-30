@@ -27,9 +27,14 @@ func TestSEOBaseline_OperatorReportFromRealTables(t *testing.T) {
 			Window     string           `json:"window"`
 			Indexable  map[string]any   `json:"indexable"`
 			Milestones []map[string]any `json:"milestones"`
+			// 000149: the pages a browser rendered for a person, and the served figure beside it.
+			HumanPageViews       *int `json:"human_page_views"`
+			HumanPageViewsServed *int `json:"human_page_views_served"`
 		} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(raw), &payload))
+	assert.NotNil(t, payload.Data.HumanPageViews, "the baseline's human page views are the confirmed ones")
+	assert.NotNil(t, payload.Data.HumanPageViewsServed, "the served number is kept beside them")
 	assert.Equal(t, "7d", payload.Data.Window)
 	assert.Contains(t, payload.Data.Indexable, "room_history_pages")
 	assert.Contains(t, payload.Data.Indexable, "users", "people's profiles with content are offered for indexing too (SPEC.md 27.1)")

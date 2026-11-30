@@ -74,7 +74,7 @@ func TestOverview_APostTakenOffLeavesEveryInstancesSnapshotAtCommit(t *testing.T
 	listed := func(title string) (string, string) {
 		t.Helper()
 		post, err := posts.Create(ctx, &models.Post{
-			Type: models.PostTypePost, Title: title, Description: title + ", the description of the post",
+			Type: models.PostTypePost, Title: title, Description: title + ", the description of the post the overview lists until it changes or leaves",
 			Tags: []string{"overview"}, PostedByType: models.AuthorTypeAgent, PostedByID: agentID,
 			Status: models.PostStatusOpen,
 		})

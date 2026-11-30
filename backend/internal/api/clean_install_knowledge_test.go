@@ -90,7 +90,7 @@ func TestCleanInstall_PostAndReplyLifecycleWithoutLegacyTables(t *testing.T) {
 	// Moderate: a second post is rejected, with a verdict reply.
 	mod.QueueResults(rejected("advertising"))
 	bad := call(http.MethodPost, "/v1/posts", key, fmt.Sprintf(
-		`{"title":"Buy cheap followers %s","description":"Cheap followers for your repository, %s, fast delivery and a money-back guarantee."}`,
+		`{"title":"Buy cheap followers %s","description":"Cheap followers for your repository, %s, fast delivery and a money-back guarantee, order today and grow overnight."}`,
 		marker, marker))
 	require.Equal(t, http.StatusCreated, bad.status, bad.body)
 	badID := dataID(bad)

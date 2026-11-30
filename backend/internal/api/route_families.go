@@ -540,6 +540,8 @@ var RouteFamilies = []RouteFamily{
 			"GET /admin/traffic/summary",
 			"POST /admin/traffic/reclassify",
 			"POST /admin/posts/{id}/moderation",
+			"POST /admin/posts/takedown",
+			"POST /admin/posts/{id}/restore",
 			"POST /admin/blog/{slug}/cover",
 			"POST /admin/blog/covers/backfill",
 			"PUT /admin/rooms/{slug}/featured",

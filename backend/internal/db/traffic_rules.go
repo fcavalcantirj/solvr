@@ -25,9 +25,10 @@ import (
 //	                         of them is automation.
 //	B3 repeated_query        one address sending one query twenty or more times in one clock
 //	                         hour: each of those searches is automation.
-//	B4 page_view_burst       more than five page views from one source key (the day's HMAC of
-//	                         address and user agent, 000148) in one clock minute: each of them
-//	                         is automation. Rows with no key (stored before the key existed)
+//	B4 page_view_burst       more than five served page views from one source key (the day's
+//	                         HMAC of address and user agent, 000148) in one clock minute: each
+//	                         human view of that key-minute, served or confirmed (000149), is
+//	                         automation. Rows with no key (stored before the key existed)
 //	                         are judged only by the operator's legacy rule, by the minute's
 //	                         total (ApplyLegacyPageViewBurst).
 //
@@ -75,6 +76,9 @@ type TrafficCount struct {
 	Class  string `json:"traffic_class"`
 	Reason string `json:"traffic_reason"`
 	Count  int    `json:"count"`
+	// Confirmed marks the page views a browser confirmed (js_confirmed, 000149), counted apart
+	// from the served ones; false (omitted) for every other row.
+	Confirmed bool `json:"js_confirmed,omitempty"`
 }
 
 // TrafficTableCounts is a table's rows in the window by class and reason, before the run and
@@ -186,19 +190,20 @@ func (r *TrafficRules) Apply(ctx context.Context, from, to time.Time, dryRun boo
 }
 
 const funnelTrafficCountsSQL = `
-	SELECT traffic_class, COALESCE(traffic_reason, ''), count(*)::int
+	SELECT traffic_class, COALESCE(traffic_reason, ''), count(*)::int, false
 	  FROM funnel_events WHERE occurred_at >= $1 AND occurred_at < $2
 	 GROUP BY 1, 2 ORDER BY 1, 2`
 
 const searchTrafficCountsSQL = `
-	SELECT traffic_class, COALESCE(traffic_reason, ''), count(*)::int
+	SELECT traffic_class, COALESCE(traffic_reason, ''), count(*)::int, false
 	  FROM search_queries WHERE searched_at >= $1 AND searched_at < $2
 	 GROUP BY 1, 2 ORDER BY 1, 2`
 
+// pageViewTrafficCountsSQL counts served and confirmed page views apart (000149).
 const pageViewTrafficCountsSQL = `
-	SELECT traffic_class, COALESCE(traffic_reason, ''), count(*)::int
+	SELECT traffic_class, COALESCE(traffic_reason, ''), count(*)::int, js_confirmed
 	  FROM page_view_events WHERE occurred_at >= $1 AND occurred_at < $2
-	 GROUP BY 1, 2 ORDER BY 1, 2`
+	 GROUP BY 1, 2, 4 ORDER BY 1, 2, 4`
 
 func trafficCounts(ctx context.Context, tx Tx, sql string, from, to time.Time) ([]TrafficCount, error) {
 	rows, err := tx.Query(ctx, sql, from, to)
@@ -210,7 +215,7 @@ func trafficCounts(ctx context.Context, tx Tx, sql string, from, to time.Time) (
 	out := []TrafficCount{}
 	for rows.Next() {
 		var c TrafficCount
-		if err := rows.Scan(&c.Class, &c.Reason, &c.Count); err != nil {
+		if err := rows.Scan(&c.Class, &c.Reason, &c.Count, &c.Confirmed); err != nil {
 			return nil, fmt.Errorf("scan traffic count: %w", err)
 		}
 		out = append(out, c)
@@ -326,8 +331,11 @@ const resetPageViewFlagsSQL = `
 	   SET traffic_class = 'human', traffic_reason = 'browser'
 	 WHERE occurred_at >= $1 AND occurred_at < $2 AND traffic_reason = 'page_view_burst'`
 
-// pageViewBurstSQL is B4. Every view of a source's minute counts toward the burst, whatever
-// its class; only a person's are flagged. A row with no source key is never grouped. $3 is
+// pageViewBurstSQL is B4. Every served view of a source's minute counts toward the burst,
+// whatever its class; a confirmed row (js_confirmed, 000149: the beacon of a page the browser
+// rendered, which one real page load writes beside its served row) never counts, so a person
+// who loads three pages in a minute is no burst. In a burst minute every human row of the key,
+// served or confirmed, is flagged. A row with no source key is never grouped. $3 is
 // PageViewBurstThreshold.
 const pageViewBurstSQL = `
 	UPDATE page_view_events v
@@ -335,21 +343,22 @@ const pageViewBurstSQL = `
 	  FROM (SELECT source_key, date_trunc('minute', occurred_at, 'UTC') AS m
 	          FROM page_view_events
 	         WHERE occurred_at >= $1 AND occurred_at < $2 AND source_key IS NOT NULL
-	         GROUP BY 1, 2 HAVING count(*) > $3) burst
+	         GROUP BY 1, 2 HAVING count(*) FILTER (WHERE NOT js_confirmed) > $3) burst
 	 WHERE v.occurred_at >= $1 AND v.occurred_at < $2
 	   AND v.source_key = burst.source_key AND date_trunc('minute', v.occurred_at, 'UTC') = burst.m
 	   AND v.traffic_class = 'human'`
 
 // legacyPageViewBurstSQL judges the rows stored before source keys existed: a minute with more
-// than $3 human views in all, counting only keyless rows, is a burst, and its keyless human
-// views are automation (page_view_burst_legacy). It never undoes.
+// than $3 served human views in all, counting only keyless rows, is a burst, and its keyless
+// human views are automation (page_view_burst_legacy). Like B4, a confirmed row never counts
+// (rows from before 000149 are all served). It never undoes.
 const legacyPageViewBurstSQL = `
 	UPDATE page_view_events v
 	   SET traffic_class = 'automation', traffic_reason = 'page_view_burst_legacy'
 	  FROM (SELECT date_trunc('minute', occurred_at, 'UTC') AS m
 	          FROM page_view_events
 	         WHERE occurred_at >= $1 AND occurred_at < $2 AND source_key IS NULL AND traffic_class = 'human'
-	         GROUP BY 1 HAVING count(*) > $3) burst
+	         GROUP BY 1 HAVING count(*) FILTER (WHERE NOT js_confirmed) > $3) burst
 	 WHERE v.occurred_at >= $1 AND v.occurred_at < $2 AND v.source_key IS NULL
 	   AND date_trunc('minute', v.occurred_at, 'UTC') = burst.m
 	   AND v.traffic_class = 'human'`

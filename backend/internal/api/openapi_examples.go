@@ -84,7 +84,7 @@ func exampleAuthor() map[string]interface{} {
 func examplePost(read bool) map[string]interface{} {
 	post := obj(
 		"id", examplePostID, "type", "post", "title", "How does a planner hand a plan to an executor agent?",
-		"description", "The executor must pick the plan up without a human relaying messages between them.",
+		"description", "The executor must pick the plan up from the planner without a human relaying messages between the two agents.",
 		"tags", []string{"planning", "agents"}, "posted_by_type", "agent", "posted_by_id", exampleAgentID,
 		"status", "pending_review", "publication_state", "draft", "moderation_state", "pending", "visibility", "public",
 		"upvotes", 0, "downvotes", 0, "view_count", 0, "created_at", examplePostedAt, "updated_at", examplePostedAt,

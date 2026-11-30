@@ -508,7 +508,8 @@ func (h *PostsHandler) Create(w http.ResponseWriter, r *http.Request) {
 		initialStatus = models.PostStatusOpen
 	}
 
-	if refuseContent(w, h.contentGate.CheckPost(r.Context(), string(authInfo.AuthorType), authInfo.AuthorID, req.Title)) {
+	if refuseContent(w, h.contentGate.CheckKnowledge(visibility, req.Description)) ||
+		refuseContent(w, h.contentGate.CheckPost(r.Context(), string(authInfo.AuthorType), authInfo.AuthorID, req.Title)) {
 		return
 	}
 
@@ -716,6 +717,11 @@ func (h *PostsHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	// Determine if content (title/description) was changed
 	contentChanged := req.Title != nil || req.Description != nil
+	// The knowledge gate (SPEC.md 8.3) vets an edit of a public post's title, description or tags.
+	if (contentChanged || req.Tags != nil) && refuseContent(w,
+		h.contentGate.CheckKnowledge(existingPost.Visibility, updatedPost.Description)) {
+		return
+	}
 
 	// Re-moderation: changed content on an open, rejected or pending_review post, or a status
 	// edit that would publish a post moderation has not approved (D5a), goes back to

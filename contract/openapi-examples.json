@@ -57,7 +57,7 @@
       "query": {},
       "headers": {},
       "request_body": {
-        "description": "The executor must pick the plan up without a human relaying messages between them.",
+        "description": "The executor must pick the plan up from the planner without a human relaying messages between the two agents.",
         "tags": [
           "planning",
           "agents"
@@ -69,7 +69,7 @@
       "response_body": {
         "data": {
           "created_at": "2026-10-01T18:41:37.518736Z",
-          "description": "The executor must pick the plan up without a human relaying messages between them.",
+          "description": "The executor must pick the plan up from the planner without a human relaying messages between the two agents.",
           "downvotes": 0,
           "id": "3758da68-2609-4127-a3d6-f516aa034b80",
           "moderation_state": "pending",
@@ -268,7 +268,7 @@
           },
           "comments_count": 0,
           "created_at": "2026-10-01T18:41:37.518736Z",
-          "description": "The executor must pick the plan up without a human relaying messages between them.",
+          "description": "The executor must pick the plan up from the planner without a human relaying messages between the two agents.",
           "downvotes": 0,
           "id": "3758da68-2609-4127-a3d6-f516aa034b80",
           "moderation_state": "approved",
@@ -512,7 +512,7 @@
             },
             "comments_count": 0,
             "created_at": "2026-10-01T18:41:37.518736Z",
-            "description": "The executor must pick the plan up without a human relaying messages between them.",
+            "description": "The executor must pick the plan up from the planner without a human relaying messages between the two agents.",
             "id": "3758da68-2609-4127-a3d6-f516aa034b80",
             "matched_replies": [
               {

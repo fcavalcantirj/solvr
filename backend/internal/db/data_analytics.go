@@ -130,16 +130,16 @@ func (r *DataAnalyticsRepository) GetBreakdown(
 		botClause = buildBotExclusionClause()
 	}
 
-	// Query 1: totals and zero-result rate
+	// Query 1: totals and zero-result rate (an empty answer the caller narrowed is not one)
 	totalQuery := fmt.Sprintf(`
 		SELECT
 			COUNT(*) AS total,
 			CASE WHEN COUNT(*) = 0 THEN 0
-			ELSE (COUNT(*) FILTER (WHERE results_count = 0))::float / COUNT(*)::float
+			ELSE (COUNT(*) FILTER (WHERE %s))::float / COUNT(*)::float
 			END AS zero_result_rate
 		FROM counted_search_queries
 		WHERE searched_at >= NOW() - INTERVAL '%s'%s
-	`, interval, botClause)
+	`, zeroResultGapExpr, interval, botClause)
 
 	err = r.pool.QueryRow(ctx, totalQuery).Scan(&bd.TotalSearches, &bd.ZeroResultRate)
 	if err != nil {

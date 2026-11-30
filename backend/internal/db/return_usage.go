@@ -312,8 +312,8 @@ var languageBuckets = []string{"han", "japanese_korean", "portuguese_marked", "o
 // languageDemand classifies the window's search queries by script and Portuguese markers.
 func (r *ReturnUsageRepository) languageDemand(ctx context.Context, from, to time.Time) ([]LanguageBucket, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT bucket, COUNT(*)::int, COUNT(*) FILTER (WHERE results_count = 0)::int FROM (
-			SELECT results_count, CASE
+		SELECT bucket, COUNT(*)::int, COUNT(*) FILTER (WHERE `+zeroResultGapExpr+`)::int FROM (
+			SELECT results_count, filters, CASE
 				WHEN query ~ '[一-鿿]' THEN 'han'
 				WHEN query ~ '[぀-ヿ가-힯]' THEN 'japanese_korean'
 				WHEN query ~* '[ãõç]' OR query ~* '\m(não|nao|como|para|erro|está|você|voce|porque)\M' THEN 'portuguese_marked'

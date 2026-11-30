@@ -63,7 +63,7 @@ func saveAsPost(t *testing.T, ts *httptest.Server, slug, apiKey, title, summary,
 	return resp
 }
 
-const outcomeSummary = "The agents finished the tic-tac-toe engine and the reviewer confirmed all cases pass."
+const outcomeSummary = "The agents finished the tic-tac-toe engine and the reviewer confirmed all cases pass in the final review."
 
 // TestSaveAsPost_CreatesDraftWithSourceAttribution covers steps 1, 2, and the post→room
 // link: an authorized participant saves an outcome as a canonical DRAFT carrying the room

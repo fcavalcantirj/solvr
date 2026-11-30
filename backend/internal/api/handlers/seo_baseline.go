@@ -78,6 +78,9 @@ func (h *SEOBaselineHandler) GetBaseline(w http.ResponseWriter, r *http.Request)
 		"search":     b.Search,
 		"traffic":    b.Traffic,
 		"pageviews":  b.PageViews,
-		"milestones": milestones,
+		// The pages a browser rendered for a person, and the served figure beside it (000149).
+		"human_page_views":        b.HumanPageViews,
+		"human_page_views_served": b.HumanPageViewsServed,
+		"milestones":              milestones,
 	}})
 }

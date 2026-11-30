@@ -60,12 +60,13 @@ func newPreArchiveScratchDatabase(t *testing.T) (pool *Pool, archiveLegacy func(
 // below the archive applies them too (internal/jobs keeps the same rule): the rooms sitemap
 // reads rooms.listed (000145), a failed search writes search_failures (000144), and every funnel
 // step, search and recorded request writes its traffic class (000146), and a broadcast reads
-// users.email_suppressed_at (000147).
+// users.email_suppressed_at (000147), and every search writes its filters (000149).
 var preArchiveIndependentMigrations = map[string]bool{
-	"000144_search_failures.up.sql": true,
-	"000145_rooms_listed.up.sql":    true,
-	"000146_traffic_classes.up.sql": true,
-	"000147_email_delivery.up.sql":  true,
+	"000144_search_failures.up.sql":                       true,
+	"000145_rooms_listed.up.sql":                          true,
+	"000146_traffic_classes.up.sql":                       true,
+	"000147_email_delivery.up.sql":                        true,
+	"000149_page_view_confirmation_search_filters.up.sql": true,
 }
 
 // splitAtLegacyArchive returns the up migrations below *_legacy_archive.up.sql and the rest,

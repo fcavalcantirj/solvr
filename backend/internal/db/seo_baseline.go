@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/fcavalcantirj/solvr/internal/models"
+	"github.com/fcavalcantirj/solvr/internal/traffic"
 )
 
 // SEOBaseline is what the server alone can measure for the weekly SEO baseline (task
@@ -23,8 +24,13 @@ type SEOBaseline struct {
 	Search     SEOSearch              `json:"search"`
 	// Traffic is what the counted_* views left out of the counts above (SPEC.md 27.6).
 	Traffic SEOTraffic `json:"traffic"`
-	// PageViews are the consent-free page views by kind of page and class.
+	// PageViews are the consent-free page views by kind of page and class, served and confirmed.
 	PageViews []PageViewCount `json:"pageviews"`
+	// HumanPageViews are the pages a browser rendered for a person (js_confirmed and human,
+	// 000149): the baseline's human page views. HumanPageViewsServed, beside it, is the
+	// person-classed views the web server served, the figure before 000149.
+	HumanPageViews       int `json:"human_page_views"`
+	HumanPageViewsServed int `json:"human_page_views_served"`
 }
 
 // SEOTraffic is what the baseline's counts left out, and why.
@@ -76,7 +82,8 @@ type SEOLanding struct {
 	Activations int    `json:"activations"`
 }
 
-// SEOSearch counts searches in the window; their text never leaves the database.
+// SEOSearch counts searches in the window; their text never leaves the database. ZeroResult
+// leaves out the empty answers the caller narrowed (zeroResultGapExpr).
 type SEOSearch struct {
 	Queries    int `json:"queries"`
 	ZeroResult int `json:"zero_result"`
@@ -175,7 +182,7 @@ func (r *SEOBaselineRepository) Measure(ctx context.Context, from, to time.Time,
 	}
 
 	if err := r.pool.QueryRow(ctx, `
-		SELECT COUNT(*), COUNT(*) FILTER (WHERE results_count = 0)
+		SELECT COUNT(*), COUNT(*) FILTER (WHERE `+zeroResultGapExpr+`)
 		FROM counted_search_queries WHERE searched_at >= $1 AND searched_at < $2`, from, to).Scan(&b.Search.Queries, &b.Search.ZeroResult); err != nil {
 		return nil, fmt.Errorf("seo baseline search: %w", err)
 	}
@@ -218,21 +225,24 @@ func (r *SEOBaselineRepository) measureExcluded(ctx context.Context, from, to ti
 	return rows.Err()
 }
 
-// measurePageViews reads the window's consent-free page views by kind of page and class.
+// measurePageViews reads the window's consent-free page views by kind of page and class, and
+// the two human totals.
 func (r *SEOBaselineRepository) measurePageViews(ctx context.Context, from, to time.Time, b *SEOBaseline) error {
-	rows, err := r.pool.Query(ctx, `
-		SELECT content_group, traffic_class, count(*)::int FROM page_view_events
-		 WHERE occurred_at >= $1 AND occurred_at < $2 GROUP BY 1, 2 ORDER BY 1, 2`, from, to)
+	rows, err := r.pool.Query(ctx, pageViewCountsSQL, from, to)
 	if err != nil {
 		return fmt.Errorf("seo baseline page views: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var c PageViewCount
-		if err := rows.Scan(&c.ContentGroup, &c.Class, &c.Count); err != nil {
+		if err := rows.Scan(&c.ContentGroup, &c.Class, &c.Count, &c.Confirmed); err != nil {
 			return err
 		}
 		b.PageViews = append(b.PageViews, c)
+		if c.Class == string(traffic.Human) {
+			b.HumanPageViews += c.Confirmed
+			b.HumanPageViewsServed += c.Count
+		}
 	}
 	return rows.Err()
 }

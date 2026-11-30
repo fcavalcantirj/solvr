@@ -211,7 +211,7 @@ func TestLegacyWriteRetirement_NewClientCreatesCanonicalPostsAndReplies(t *testi
 	marker := uuid.NewString()
 
 	created := gateCall(t, ts, key, "/v1/posts", fmt.Sprintf(
-		`{"title":"Canonical post from a migrated client %[1]s","description":"Created without choosing a legacy type %[1]s."}`, marker))
+		`{"title":"Canonical post from a migrated client %[1]s","description":"Created without choosing a legacy type %[1]s, the way a client migrated to canonical posts creates every post."}`, marker))
 	require.Equal(t, http.StatusCreated, created.status, created.body)
 	var postType string
 	require.NoError(t, pool.QueryRow(context.Background(), "SELECT type FROM posts WHERE id = $1::uuid", created.id).Scan(&postType))

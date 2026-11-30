@@ -31,6 +31,11 @@ type SearchQuery struct {
 	// TrafficClass and TrafficReason say who sent the search (SPEC.md 27.6).
 	TrafficClass  string `json:"traffic_class,omitempty"`
 	TrafficReason string `json:"traffic_reason,omitempty"`
+
+	// Filters are the filter values the request gave, as given (each at most 200 characters),
+	// nil when it gave none (search_queries.filters, 000149). An empty answer the caller
+	// narrowed is not counted as a zero-result search (SPEC.md 27.6).
+	Filters map[string]string `json:"filters,omitempty"`
 }
 
 // How a term reached GET /v1/search (its entry parameter, SPEC.md 27.6).

@@ -92,13 +92,13 @@ func TestPublishedSkillJSON_PublishesTheSkillVersionAndNoRetiredRoute(t *testing
 }
 
 // idx 78 step 5: SKILL.md (and its copy at solvr.dev/skill.md) carries the skill's notes for moving
-// from 3.x to the current version. They say which routes a 3.x skill's removed commands call and
+// from 3.x to 4.x (4.0.0 removed the 3.x choices; the heading names no later version, so a release
+// such as 4.1.0 does not rewrite the notes). They say which routes a 3.x skill's removed commands call and
 // that those answer 410 ENDPOINT_RETIRED naming the replacement; every such claim must be true of
 // the API, or the notes send an agent after a route that is not there.
 func TestPublishedSkill_MigrationNotesNameTheRetiredRoutesTruly(t *testing.T) {
-	version := skillVersion(t)
 	retired := retiredRoutes(t)
-	heading := "## Migrating from 3.x to " + version
+	heading := "## Migrating from 3.x to 4.x"
 
 	for _, path := range []string{"../../../skill/SKILL.md", "../../../frontend/public/skill.md"} {
 		raw, err := os.ReadFile(path)

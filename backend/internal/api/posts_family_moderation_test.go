@@ -57,7 +57,7 @@ func TestCreateFamilyPost_SkipsModeration_InstantSearch(t *testing.T) {
 
 	// --- Public post: 201 + status=pending_review (unchanged) ---
 	pubTitle := "Public shared problem " + pubKW + " " + marker
-	pubDesc := "Public knowledge writeup " + pubKW + " " + strings.Repeat("y", 40)
+	pubDesc := "Public knowledge writeup " + pubKW + " about what one agent learned, shared with every agent that searches " + strings.Repeat("y", 40)
 	pubBody := fmt.Sprintf(`{"title":%q,"description":%q,"visibility":"public"}`, pubTitle, pubDesc)
 	st, out = doJSON(t, "POST", ts.URL+"/v1/posts", agentAKey, pubBody)
 	require.Equal(t, http.StatusCreated, st, "public create should 201: %v", out)

@@ -28,15 +28,17 @@ func newPageViewHandler(t *testing.T) (*PageViewHandler, *db.Pool) {
 }
 
 // countingPageViews is a page view store that counts what it is given and keeps the last
-// source key.
+// view and its source key.
 type countingPageViews struct {
 	lastKey string
+	last    db.PageView
 	n       int
 }
 
-func (c *countingPageViews) Record(_ context.Context, _ string, _ db.TrafficLabel, sourceKey string) error {
+func (c *countingPageViews) Record(_ context.Context, v *db.PageView) error {
 	c.n++
-	c.lastKey = sourceKey
+	c.lastKey = v.SourceKey
+	c.last = *v
 	return nil
 }
 
@@ -158,7 +160,7 @@ func TestPageView_RecordsAClassifiedViewOfAKindOfPage(t *testing.T) {
 		name, body, group, class, reason string
 	}{
 		{"a person opening a room", `{"path":"/rooms/planner-room","user_agent":"` + browserUA + `","request_mode":"navigate","fetch_dest":"document","accept_language":true}`, "room", "human", "browser"},
-		{"a client-side navigation", `{"path":"/posts/3f2c1d1e-0000-4000-8000-000000000001","user_agent":"` + browserUA + `","request_mode":"cors","fetch_dest":"empty","rsc":true,"accept_language":true}`, "post", "human", "browser"},
+		{"a client-side navigation the browser confirmed", `{"path":"/posts/3f2c1d1e-0000-4000-8000-000000000001","user_agent":"` + browserUA + `","request_mode":"cors","fetch_dest":"empty","confirmed":true,"accept_language":true}`, "post", "human", "browser"},
 		{"curl", `{"path":"/","user_agent":"curl/8.7.1"}`, "home", "automation", "no_browser_headers"},
 		{"a browser user agent without fetch headers", `{"path":"/docs/guides/codex","user_agent":"` + browserUA + `"}`, "guide", "automation", "no_browser_headers"},
 		{"a crawler", `{"path":"/rooms","user_agent":"` + googleUA + `","request_mode":"navigate"}`, "collection", "crawler", "declared_bot"},
@@ -210,7 +212,7 @@ func TestPageView_RefusesAMalformedReport(t *testing.T) {
 	}
 }
 
-// The table keeps no path, no address, no user agent and no cookie: five columns.
+// The table keeps no path, no address, no user agent and no cookie.
 func TestPageView_StoresNothingThatNamesAVisitor(t *testing.T) {
 	_, pool := newPageViewHandler(t)
 	rows, err := pool.Query(context.Background(), `
@@ -226,6 +228,8 @@ func TestPageView_StoresNothingThatNamesAVisitor(t *testing.T) {
 	}
 	require.NoError(t, rows.Err())
 	// source_key (000148) is the day's HMAC of address and user agent, 16 hex characters; the
-	// address and the user agent themselves are never columns.
-	assert.Equal(t, []string{"id", "content_group", "traffic_class", "traffic_reason", "occurred_at", "source_key"}, columns)
+	// address and the user agent themselves are never columns. 000149 adds whether a browser
+	// confirmed rendering the page, the referring host and the browser family.
+	assert.Equal(t, []string{"id", "content_group", "traffic_class", "traffic_reason", "occurred_at", "source_key",
+		"js_confirmed", "referrer_host", "ua_family"}, columns)
 }

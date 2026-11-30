@@ -22,15 +22,19 @@ func TestTrafficReport_SummarisesTheWindow(t *testing.T) {
 		_, err := f.pool.Exec(f.ctx, sql, args...)
 		require.NoError(t, err, sql)
 	}
+	// js_confirmed rows (000149) are the web server's beacons for pages a browser rendered: a
+	// second measurement beside the served views, counted apart and never added to them.
 	for _, v := range []struct {
 		at                   time.Time
 		group, class, reason string
+		confirmed            bool
 	}{
-		{in, "room", "human", "browser"}, {in, "room", "human", "browser"}, {in, "room", "automation", "no_browser_headers"},
-		{in, "home", "crawler", "declared_bot"}, {out, "home", "human", "browser"},
+		{in, "room", "human", "browser", false}, {in, "room", "human", "browser", false}, {in, "room", "automation", "no_browser_headers", false},
+		{in, "home", "crawler", "declared_bot", false}, {out, "home", "human", "browser", false},
+		{in, "room", "human", "browser", true}, {in, "post", "human", "browser", true}, {out, "post", "human", "browser", true},
 	} {
-		exec(`INSERT INTO page_view_events (content_group, traffic_class, traffic_reason, occurred_at) VALUES ($1, $2, $3, $4)`,
-			v.group, v.class, v.reason, v.at)
+		exec(`INSERT INTO page_view_events (content_group, traffic_class, traffic_reason, occurred_at, js_confirmed) VALUES ($1, $2, $3, $4, $5)`,
+			v.group, v.class, v.reason, v.at, v.confirmed)
 	}
 	f.start("summary_a", in, "human")
 	exec(`UPDATE funnel_events SET traffic_class = 'automation', traffic_reason = 'connect_burst' WHERE flow_id = 'summary_a'`)
@@ -54,8 +58,9 @@ func TestTrafficReport_SummarisesTheWindow(t *testing.T) {
 
 	assert.ElementsMatch(t, []PageViewCount{
 		{ContentGroup: "home", Class: "crawler", Count: 1},
+		{ContentGroup: "post", Class: "human", Count: 0, Confirmed: 1},
 		{ContentGroup: "room", Class: "automation", Count: 1},
-		{ContentGroup: "room", Class: "human", Count: 2},
+		{ContentGroup: "room", Class: "human", Count: 2, Confirmed: 1},
 	}, s.PageViews)
 	assert.ElementsMatch(t, []FunnelTrafficCount{
 		{Event: "connection_started", Class: "automation", Reason: "connect_burst", Count: 1},

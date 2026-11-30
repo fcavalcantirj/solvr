@@ -61,7 +61,7 @@ func TestIdempotency_CreateRoutesReplayRetries(t *testing.T) {
 	})
 
 	// Posts.
-	postBody := `{"title":"Idempotent create retry test","description":"A post created with an Idempotency-Key must be created exactly once across retries."}`
+	postBody := `{"title":"Idempotent create retry test","description":"A post created with an Idempotency-Key must be created exactly once across retries of the same request."}`
 	s1, postID, rp1, raw1 := idemPost(t, ts, "/v1/posts", apiKey, "post-key-1", postBody)
 	require.Equal(t, http.StatusCreated, s1, raw1)
 	require.NotEmpty(t, postID)

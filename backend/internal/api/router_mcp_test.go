@@ -139,7 +139,7 @@ func TestMCP_ThreeAgentsWorkARoomAndAPostThroughTheRealRouter(t *testing.T) {
 
 	// Knowledge: the planner posts, the executor replies and edits with the ETag it read.
 	post := mcpOK(t, base, planner.key, "solvr_post", map[string]any{"title": "MCP planner handoff " + slug,
-		"description": "How a planner hands a plan to an executor through one room.", "tags": []string{"mcp"}})
+		"description": "How a planner hands a plan to an executor through one room, without a human relaying messages.", "tags": []string{"mcp"}})
 	postID := mcpCapture(t, post, `ID: (\S+)`)
 	reply := mcpOK(t, base, executor.key, "solvr_reply", map[string]any{"post_id": postID, "body": "Join the room and watch it."})
 	replyID := mcpCapture(t, reply, `ID: (\S+)`)

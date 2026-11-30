@@ -22,7 +22,7 @@ const (
 	probePinCID = "bafybeibwzifw52ttrkqlikfzext5akxu7lz4xiwjgwzmqcpdzmp3n5vnbe"
 )
 
-const probeDescription = "A description written by the write route probe, long enough for every length check."
+const probeDescription = "A description written by the write route probe, long enough for every length check and every word count."
 
 var probePostTypes = []string{"problem", "question", "idea", "post"}
 
@@ -402,6 +402,12 @@ var writeProbeSteps = []func(s *writeProbeState) []writeProbeCall{
 			// so the route answers 409 NOT_PENDING after reading it; the read is what is probed.
 			call("POST /admin/posts/{id}/moderation", "admin", "/admin/posts/"+or(s.savedPostID)+"/moderation",
 				j(map[string]any{"decision": "approve", "note": "route probe"})),
+			// The operator's takedown (360 audit 2026-11-30): the saved post is taken down, then
+			// restored by the next call, so every later step finds it as it was.
+			call("POST /admin/posts/takedown", "admin", "/admin/posts/takedown",
+				j(map[string]any{"ids": []string{or(s.savedPostID)}, "rule": "R2", "note": "route probe"})),
+			call("POST /admin/posts/{id}/restore", "admin", "/admin/posts/"+or(s.savedPostID)+"/restore",
+				j(map[string]any{"note": "route probe"})),
 		}
 	},
 	func(s *writeProbeState) []writeProbeCall {

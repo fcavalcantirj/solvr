@@ -516,6 +516,11 @@ them must keep them in step.
     - Resend's records: DKIM `resend._domainkey`, and the `send` SPF TXT plus MX
       `feedback-smtp.us-east-1.amazonses.com`, priority 10. Resend re-checks a verified domain and fails it 72 h
       after a required record disappears.
+    - Resend Forge (Resend's own sending engine, activated 2026-11-30): CNAME `mail` → `send.forge.rmta.net`, DNS
+      only (not proxied); it carries Forge's MX `feedback.forge.rmta.net` and SPF. Keep the `send` MX and TXT: Resend
+      still lists them as required and falls back to its legacy engine. Forge needs open and click tracking off.
+      Measured on Forge the same day: notice and broadcast delivered in about 1 s, and the hard-bounce proof still
+      reports `bounce.type` `Permanent`, so suppression works unchanged.
     - `_dmarc` TXT `v=DMARC1; p=none`, with no `rua`, so no report mailbox is needed.
 - **Email (2026-10-17):**
   - Mail for `@solvr.dev` is hosted at Umbler, with one mailbox: `hello@solvr.dev`.

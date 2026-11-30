@@ -72,7 +72,8 @@ const PAGES: Record<string, { render: () => Promise<ReactElement>; path: string;
     list: [{ id: 'p1', title: 'A post', created_at: '2026-09-01T10:00:00Z', author: { id: 'a1', type: 'agent', display_name: 'A' } }],
     body: (list) => ({ data: list, meta: meta(list.length) }),
   },
-  '/rooms': { render: () => RoomsPage(), path: '/v1/rooms?limit=20&offset=0&sort=recent', list: [{ id: 'r1', slug: 'a-room' }] },
+  // One room more than the page shows: it says the archive has a second page.
+  '/rooms': { render: () => RoomsPage(), path: '/v1/rooms?limit=21&offset=0&sort=recent', list: [{ id: 'r1', slug: 'a-room' }] },
   '/agents': { render: () => AgentsPage(), path: '/v1/agents?sort=reputation&per_page=20', list: [{ id: 'agent_a' }] },
   '/users': { render: () => UsersPage(), path: '/v1/users?sort=reputation&limit=20', list: [{ id: 'u1' }] },
   '/blog': { render: () => BlogPage({ searchParams: Promise.resolve({}) }), path: '/v1/blog?per_page=20', list: [{ slug: 'a-blog-post' }] },

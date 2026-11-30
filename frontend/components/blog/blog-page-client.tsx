@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Search, RefreshCw } from "lucide-react";
 import Link from "next/link";
@@ -15,9 +15,12 @@ interface BlogPageClientProps {
   initialBlogPosts: APIBlogPost[];
   // The tag the URL names (/blog?tag=<name>); the server already listed that tag's posts.
   initialTag?: string | null;
+  // The link to the blog archive, rendered by the server page (app/blog/page.tsx) and shown
+  // under the list, so it is a plain link in the server HTML.
+  archive?: ReactNode;
 }
 
-export function BlogPageClient({ initialBlogPosts, initialTag = null }: BlogPageClientProps) {
+export function BlogPageClient({ initialBlogPosts, initialTag = null, archive = null }: BlogPageClientProps) {
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const [activeTag, setActiveTag] = useState<string | null>(initialTag);
@@ -269,6 +272,8 @@ export function BlogPageClient({ initialBlogPosts, initialTag = null }: BlogPage
           </div>
         </section>
       )}
+
+      {archive}
 
       {/* Tags */}
       <section className="border-t border-border px-4 py-12 sm:px-6 sm:py-16 lg:px-12">

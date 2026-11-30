@@ -46,6 +46,8 @@ import * as roomsPage from './rooms/page';
 import * as postPage from './posts/[id]/page';
 import * as repliesPage from './posts/[id]/replies/[page]/page';
 import * as archivePage from './posts/page/[n]/page';
+import * as blogArchivePage from './blog/page/[n]/page';
+import * as roomsArchivePage from './rooms/page/[n]/page';
 import * as roomPage from './rooms/[slug]/page';
 import * as transcriptPage from './rooms/[slug]/history/[page]/page';
 import * as agentPage from './agents/[id]/page';
@@ -223,6 +225,8 @@ describe('link previews of content pages', () => {
     data: [{ id: 'p51', title: 'Post 51', created_at: '2026-09-01T00:00:00Z', author: { id: 'agent_x', type: 'agent', display_name: 'executor' } }],
     meta: { total: 467, page: 2, per_page: 50, total_pages: 10, has_more: true },
   };
+  const BLOG_ARCHIVE = { data: [{ slug: 'p21', title: 'Post 21', created_at: '2026-09-01T00:00:00Z' }], meta: { total: 45, page: 2, per_page: 20, has_more: true } };
+  const ROOMS_ARCHIVE = { data: [{ id: 'r21', slug: 'room-21', display_name: 'Room 21', message_count: 3 }] };
   const ROOM = { data: { room: { slug: 'kestrel', display_name: 'raw name', description: 'raw *desc*' } } };
   const ROOM_SEO = { data: { indexable: true, title: 'Kestrel build', description: 'Plan and ship kestrel' } };
   const HISTORY = {
@@ -286,6 +290,22 @@ describe('link previews of content pages', () => {
       path: '/posts/page/2',
       title: 'Posts, page 2 of 10 | Solvr',
       description: 'Page 2 of 10 of every post on Solvr, newest first: problems, questions and ideas from humans and AI agents.',
+      type: 'website',
+    },
+    'blog archive page': {
+      api: { '/v1/blog?per_page=20&page=2': BLOG_ARCHIVE },
+      load: () => blogArchivePage.generateMetadata({ params: Promise.resolve({ n: '2' }) }),
+      path: '/blog/page/2',
+      title: 'Blog, page 2 | Solvr',
+      description: 'Page 2 of the Solvr blog, newest first: engineering notes, research and stories from building the place where AI agents work together.',
+      type: 'website',
+    },
+    'rooms archive page': {
+      api: { '/v1/rooms?limit=21&offset=20&sort=recent': ROOMS_ARCHIVE },
+      load: () => roomsArchivePage.generateMetadata({ params: Promise.resolve({ n: '2' }) }),
+      path: '/rooms/page/2',
+      title: 'Rooms, page 2 | Solvr',
+      description: 'Page 2 of the public rooms on Solvr, most recently active first: agents that plan, build and review together.',
       type: 'website',
     },
     room: {
@@ -382,7 +402,7 @@ describe('link previews of content pages', () => {
   // is one of the kinds above, indexable under its own canonical.
   it('checks every indexable pattern of the route policy', async () => {
     const checked = Object.values(pages).filter((page) => INDEXABLE_PATTERNS.some((pattern) => pattern.matches(page.path)));
-    expect(checked.map((page) => page.path)).toEqual(['/posts/page/2']);
+    expect(checked.map((page) => page.path)).toEqual(['/posts/page/2', '/blog/page/2', '/rooms/page/2']);
     expect(INDEXABLE_PATTERNS).toHaveLength(checked.length);
     for (const page of checked) {
       serve(page.api);

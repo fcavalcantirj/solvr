@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Header } from "@/components/header";
+import { Footer } from "@/components/footer";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { JsonLd, breadcrumbJsonLd } from "@/components/seo/json-ld";
 import { NOINDEX } from "@/lib/seo/route-policy";
@@ -42,16 +43,22 @@ const getReplies = cache((id: string, page: string) =>
   apiGet<APIRepliesResponse>(`/v1/posts/${encodeURIComponent(id)}/replies?page=${page}`)
 );
 
+// A refusal the API answers on purpose (404, and 401/403 for a family-only post): the
+// public cannot read the page, so it is a real 404. A 5xx or 429 is the API failing.
+function refused(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 429;
+}
+
 // load answers the page's data, a real 404 for a post or page the public cannot
 // read, and throws (a retryable 5xx) when the API itself fails.
 async function load(id: string, page: string) {
   if (!PAGE_NUMBER.test(page)) notFound();
   if (page === "1") permanentRedirect(`/posts/${id}`);
   const post = await getPost(id);
-  if (post.status === 404) notFound();
+  if (refused(post.status)) notFound();
   if (!post.data?.data) throw new Error(`post ${id}: API answered ${post.status}`);
   const replies = await getReplies(id, page);
-  if (replies.status === 404) notFound();
+  if (refused(replies.status)) notFound();
   if (!replies.data) throw new Error(`post ${id} replies ${page}: API answered ${replies.status}`);
   return { post: post.data.data, replies: replies.data };
 }
@@ -150,6 +157,7 @@ export default async function PostRepliesPage({ params }: { params: Params }) {
           </nav>
         </article>
       </main>
+      <Footer variant="compact" />
     </div>
   );
 }

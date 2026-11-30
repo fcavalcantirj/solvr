@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import StatusPage from './page';
+import StatusPage from './status-page-client';
 
 // Mock next/link
 vi.mock('next/link', () => ({

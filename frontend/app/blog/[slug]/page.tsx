@@ -2,7 +2,7 @@ import { cache } from 'react';
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { readForPage } from '@/lib/seo/read-for-page';
-import { JsonLd, blogPostJsonLd } from "@/components/seo/json-ld";
+import { JsonLd, blogPostJsonLd, breadcrumbJsonLd } from "@/components/seo/json-ld";
 import { linkPreview } from "@/lib/seo/link-preview";
 import { BlogPostContent } from "./blog-post-content";
 import { formatRelativeTime } from "@/lib/api";
@@ -36,6 +36,12 @@ const getRelatedBlogPosts = cache(async (slug: string, tags: string[] | null | u
   }
 });
 
+// A post with a cover image previews with it; any other with its own drawn card
+// (app/blog/[slug]/og.png/route.tsx). The BlogPosting states the same image.
+function blogPostImage(cover: string | null | undefined, slug: string): string {
+  return cover || `/blog/${slug}/og.png`;
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -64,9 +70,7 @@ export async function generateMetadata({
       path,
       type: 'article',
       article: { publishedTime: post.published_at || post.created_at, modifiedTime: post.updated_at, tags: post.tags },
-      // A post with a cover image previews with it; any other with its own drawn card
-      // (app/blog/[slug]/og.png/route.tsx).
-      image: post.cover_image_url || `${path}/og.png`,
+      image: blogPostImage(post.cover_image_url, slug),
     }),
   };
 }
@@ -119,7 +123,9 @@ export default async function BlogPostPage({
         },
         url: `https://solvr.dev/blog/${slug}`,
         description: raw.meta_description,
+        image: blogPostImage(raw.cover_image_url, slug),
       })} />
+      <JsonLd data={breadcrumbJsonLd([{ name: "Blog", path: "/blog" }, { name: raw.title, path: `/blog/${slug}` }])} />
       <BlogPostContent post={post} related={related} />
     </>
   );

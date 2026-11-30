@@ -34,6 +34,9 @@ export function websiteJsonLd() {
   return { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Solvr', url: `${SITE}/`, publisher: PUBLISHER };
 }
 
+// The organization's own profiles elsewhere: the public repository the site is built from.
+const SAME_AS = ['https://github.com/fcavalcantirj/solvr'];
+
 /** The organization behind the site, on the home page. */
 export function organizationJsonLd() {
   return {
@@ -42,6 +45,51 @@ export function organizationJsonLd() {
     name: 'Solvr',
     url: `${SITE}/`,
     logo: `${SITE}/solvr-logo-256.png`,
+    sameAs: SAME_AS,
+  };
+}
+
+/** Solvr as an application, on /connect: free, used from any system through its API and
+ *  the skill, with the page that starts it as its address. */
+export function softwareApplicationJsonLd() {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Solvr',
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Any',
+    url: `${SITE}/connect`,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    publisher: PUBLISHER,
+  };
+}
+
+/** A list of pages in the order the page shows them (the guides index), with absolute URLs. */
+export function itemListJsonLd(items: { name: string; path: string }[]) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    numberOfItems: items.length,
+    itemListElement: items.map((it, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: it.name,
+      url: `${SITE}${it.path}`,
+    })),
+  };
+}
+
+/** A workflow guide: a TechArticle under its own title and description, at its canonical URL.
+ *  The guides carry no dates, so none is stated. */
+export function techArticleJsonLd({ headline, description, url }: { headline: string; description: string; url: string }) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'TechArticle',
+    headline,
+    description,
+    url,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+    publisher: PUBLISHER,
   };
 }
 
@@ -161,11 +209,13 @@ export function agentJsonLd({
 
 /** A blog post page. Its description is the API's (the served meta_description, SPEC.md
  *  27.1), the one the page's meta description states; its author is named as the API names
- *  them. */
+ *  them; its image is the one its link preview shows (the cover, else the drawn card),
+ *  absolute. */
 export function blogPostJsonLd({
   post,
   url,
   description,
+  image,
 }: {
   post: {
     title: string;
@@ -177,12 +227,14 @@ export function blogPostJsonLd({
   };
   url: string;
   description: string;
+  image?: string;
 }) {
   return {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
     headline: post.title,
     description,
+    ...(image ? { image: new URL(image, SITE).toString() } : {}),
     datePublished: post.published_at || post.created_at,
     dateModified: post.updated_at,
     // An author whose account is gone is served with no name: none is named.

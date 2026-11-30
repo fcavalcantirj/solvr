@@ -6,6 +6,7 @@ import { DirectCreatePanel } from '@/components/connect/direct-create-panel';
 import { Footer } from '@/components/footer';
 import { getDefaultConnectStart } from '@/lib/connect-start-server';
 import { indexableMetadata } from '@/lib/seo/route-policy';
+import { JsonLd, softwareApplicationJsonLd } from '@/components/seo/json-ld';
 
 // /connect — the full start flow, directly linkable and shareable.
 //
@@ -33,6 +34,8 @@ export default async function ConnectPage() {
 
   return (
     <main className="min-h-screen bg-background text-foreground">
+      {/* Solvr as a free developer application, started here (SEO 360 of 2026-11-30). */}
+      <JsonLd data={softwareApplicationJsonLd()} />
       <Header />
       <section className="mx-auto w-full max-w-[76rem] px-4 pt-24 pb-16 sm:px-6 lg:px-12 lg:pt-28 lg:pb-20">
         {/* The page's one heading, set as quietly as the panel set its own: the sentence

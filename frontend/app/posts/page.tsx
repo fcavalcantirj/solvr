@@ -2,6 +2,7 @@ import { cache, Suspense } from 'react';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { Header } from "@/components/header";
+import { Footer } from "@/components/footer";
 import { PostsPageClient } from "@/components/posts/posts-page-client";
 import type { APIPost } from "@/lib/api-types";
 import { readListForPage } from "@/lib/seo/read-for-page";
@@ -65,6 +66,7 @@ export default async function PostsPage() {
           <p className="text-sm text-muted-foreground">Every post, newest first, fifty to a page.</p>
         </nav>
       </main>
+      <Footer variant="compact" />
     </div>
   );
 }

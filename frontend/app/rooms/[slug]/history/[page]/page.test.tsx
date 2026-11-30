@@ -144,6 +144,13 @@ describe('room transcript page', () => {
     api([200, room()], [503, null]);
     await expect(HistoryPage(params())).rejects.toThrow(/503/);
   });
+
+  // SEO 360 of 2026-11-30, S8: the room read can succeed while the transcript read is
+  // refused (401/403); that answered 500. It is a real 404 now.
+  it.each([401, 403])('answers a real 404 when the history read alone is refused with %i', async (status) => {
+    api([200, room()], [status, null]);
+    await expect(HistoryPage(params())).rejects.toThrow('NEXT_NOT_FOUND');
+  });
 });
 
 describe('room transcript page structured data', () => {

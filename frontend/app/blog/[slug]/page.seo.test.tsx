@@ -69,3 +69,28 @@ describe('blog post page description', () => {
     expect(ld.author).toEqual({ '@type': 'Person', name: 'Ana Lima', url: 'https://solvr.dev/users/u-1' });
   });
 });
+
+// SEO 360 of 2026-11-30, S6: the BlogPosting states the image the link preview shows (the
+// cover, else the drawn card, absolute), and the page states its BreadcrumbList.
+describe('blog post page structured data', () => {
+  const blocks = (html: string) =>
+    [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+
+  it('states the drawn card as the image of a post without a cover, and a breadcrumb', async () => {
+    serve(POST);
+    const [posting, crumbs] = blocks(renderToStaticMarkup(await blogPostPage.default(params())));
+    expect(posting.image).toBe('https://solvr.dev/blog/a-post/og.png');
+    expect(crumbs).toMatchObject({ '@type': 'BreadcrumbList' });
+    expect(crumbs.itemListElement.map((i: { item: string }) => i.item)).toEqual([
+      'https://solvr.dev/',
+      'https://solvr.dev/blog',
+      'https://solvr.dev/blog/a-post',
+    ]);
+  });
+
+  it('states the cover as the image of a post that has one', async () => {
+    serve({ ...POST, cover_image_url: 'https://api.solvr.dev/v1/blog/a-post/cover.jpg' });
+    const [posting] = blocks(renderToStaticMarkup(await blogPostPage.default(params())));
+    expect(posting.image).toBe('https://api.solvr.dev/v1/blog/a-post/cover.jpg');
+  });
+});

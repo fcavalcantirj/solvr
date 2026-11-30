@@ -78,6 +78,40 @@ describe('seo-verify structured data', () => {
     const { problems } = structuredProblems('/rooms', bad, 'https://solvr.dev');
     expect(problems).toHaveLength(4);
   });
+
+  // SEO 360 of 2026-11-30: post, room and blog post titles are absolute by design (the API's
+  // title, no site name), so they may name Solvr once or not at all; every other page's
+  // title still names it exactly once.
+  it('accepts an absolute content title without the brand, and still flags a doubled one', () => {
+    const ld = `<script type="application/ld+json">{"@type":"BlogPosting","url":"https://solvr.dev/blog/x"}</script>`;
+    for (const path of ['/posts/3f2c1d1e-0000-4000-8000-000000000001', '/rooms/kestrel-room', '/blog/your-own-agent']) {
+      expect(structuredProblems(path, `<title>Your own coding agent</title>${ld}`, 'https://solvr.dev').problems, path).toEqual([]);
+      expect(structuredProblems(path, `<title>Solvr on Solvr</title>${ld}`, 'https://solvr.dev').problems, path).toHaveLength(1);
+    }
+    for (const path of ['/posts', '/rooms', '/blog', '/posts/page/2', '/blog/page/2', '/docs/guides/codex']) {
+      expect(structuredProblems(path, `<title>Codex</title>`, 'https://solvr.dev').problems, path).toHaveLength(1);
+    }
+  });
+
+  it('accepts the types added on 2026-11-30 and an image or sameAs off the site', () => {
+    const html = `<title>Connect | Solvr</title>
+<script type="application/ld+json">{"@type":"SoftwareApplication","url":"https://solvr.dev/connect","offers":{"@type":"Offer","price":"0"}}</script>
+<script type="application/ld+json">{"@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"url":"https://solvr.dev/docs/guides/codex"}]}</script>
+<script type="application/ld+json">{"@type":"TechArticle","url":"https://solvr.dev/docs/guides/codex","mainEntityOfPage":{"@id":"https://solvr.dev/docs/guides/codex"}}</script>
+<script type="application/ld+json">{"@type":"Organization","url":"https://solvr.dev/","sameAs":["https://github.com/fcavalcantirj/solvr"]}</script>
+<script type="application/ld+json">{"@type":"BlogPosting","url":"https://solvr.dev/blog/x","image":"https://api.solvr.dev/v1/blog/x/cover.jpg"}</script>`;
+    expect(structuredProblems('/connect', html, 'https://solvr.dev')).toEqual({
+      problems: [],
+      types: ['SoftwareApplication', 'ItemList', 'TechArticle', 'Organization', 'BlogPosting'],
+    });
+  });
+
+  it('flags an unknown type and an image that is not an absolute https address', () => {
+    const html = `<title>X | Solvr</title>
+<script type="application/ld+json">{"@type":"Recipe","url":"https://solvr.dev/x"}</script>
+<script type="application/ld+json">{"@type":"BlogPosting","url":"https://solvr.dev/blog/x","image":"/blog/x/og.png"}</script>`;
+    expect(structuredProblems('/x', html, 'https://solvr.dev').problems).toHaveLength(2);
+  });
 });
 
 describe('seo-verify legacy', () => {

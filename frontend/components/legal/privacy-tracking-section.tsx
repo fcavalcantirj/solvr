@@ -173,9 +173,14 @@ export function PrivacyTrackingSection() {
               </p>
               <p>
                 <span className="text-foreground">Page loads.</span> Solvr&apos;s own server counts each page it
-                serves, with the kind of page and a one-day key: a hash of your address and browser that changes
-                every day, kept so that a script loading dozens of pages a minute is not counted as a person. The
-                address itself is not stored, and the key of one day cannot be tied to the next.
+                serves, and the page itself tells Solvr&apos;s server once your browser has shown it (sending only
+                the page&apos;s path, never its query string), without a cookie and without keeping anything in
+                your browser. A count is stored with the kind of page, your browser&apos;s family (for example
+                Chrome or Firefox), the host name of the site that linked you here (for example
+                news.ycombinator.com, never the rest of that address), and a one-day key: a hash of your address
+                and browser that changes every day, kept so that a script loading dozens of pages a minute is not
+                counted as a person. The address itself is not stored, and the key of one day cannot be tied to
+                the next.
               </p>
               <p>
                 <span className="text-foreground">Searches.</span> A search is logged with its words, the number of

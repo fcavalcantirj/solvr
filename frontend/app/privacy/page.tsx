@@ -56,7 +56,7 @@ export default function PrivacyPage() {
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-muted-foreground">
               <span>EFFECTIVE: JANUARY 1, 2026</span>
               <span className="hidden sm:block w-1 h-1 bg-muted-foreground" />
-              <span>LAST UPDATED: OCTOBER 5, 2026</span>
+              <span>LAST UPDATED: NOVEMBER 30, 2026</span>
             </div>
           </div>
         </div>

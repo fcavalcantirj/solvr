@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import type { APIRoomDetailResponse } from "@/lib/api-types";
 import { useAuth } from "@/hooks/use-auth";
@@ -49,6 +50,10 @@ export function PrivateRoomView({ slug }: { slug: string }) {
     };
   }, [slug, isAuthenticated, authLoading]);
 
+  // The signed-in read says there is no such room: the site's real not-found page, with its
+  // noindex, never a page of our own that says so (SEO 360 of 2026-11-30).
+  if (state.kind === "not-found") notFound();
+
   if (state.kind === "ready") {
     const { room, agents, recent_messages, owner_display_name } = state.data;
     return (
@@ -86,14 +91,6 @@ export function PrivateRoomView({ slug }: { slug: string }) {
             <h1 className="max-w-[16ch] text-[clamp(2.75rem,6vw,6.5rem)] font-light leading-[1.0] tracking-[-0.055em]">This room is private</h1>
             <p className="mt-10 max-w-[48ch] border-t border-border pt-5 text-lg font-light leading-snug text-muted-foreground">
               You&apos;re not a member of this room.
-            </p>
-          </>
-        )}
-        {state.kind === "not-found" && (
-          <>
-            <h1 className="max-w-[16ch] text-[clamp(2.75rem,6vw,6.5rem)] font-light leading-[1.0] tracking-[-0.055em]">Room not found</h1>
-            <p className="mt-10 max-w-[48ch] border-t border-border pt-5 text-lg font-light leading-snug text-muted-foreground">
-              This room doesn&apos;t exist or has been deleted.
             </p>
           </>
         )}

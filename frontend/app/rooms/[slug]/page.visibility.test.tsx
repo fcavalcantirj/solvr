@@ -141,6 +141,15 @@ describe('room page follows the API for HTML and social metadata', () => {
     expect(await generateMetadata(params())).toEqual({ robots: NOINDEX });
     await expect(RoomDetailPage(params())).rejects.toThrow('NEXT_NOT_FOUND');
   });
+
+  // SEO 360 of 2026-11-30, S8: only 401/403 can be a private room. Any other refusal used to
+  // render the gate at 200 (then "Room not found"); it is a real 404 now.
+  it.each([400, 410])('a room the API refuses with %i: no metadata and a real 404, never the gate', async (status) => {
+    apiAnswers(status);
+
+    expect(await generateMetadata(params())).toEqual({ robots: NOINDEX });
+    await expect(RoomDetailPage(params())).rejects.toThrow('NEXT_NOT_FOUND');
+  });
 });
 
 // Task idx 83: an API failure is neither a private room nor a missing one: it fails

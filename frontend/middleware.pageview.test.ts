@@ -122,10 +122,26 @@ describe('middleware: a page the site serves is reported to the API', () => {
     ]);
   });
 
-  it("never reports the app's own link prefetches", () => {
+  // Next 15.5 deletes these headers before middleware runs (next/dist/server/web/adapter.js,
+  // FLIGHT_HEADERS), so production never gets here with one: a link prefetch is reported like
+  // any GET, and the API keeps it out by its Sec-Fetch-Dest ("empty"). The check only matters
+  // for a runtime that passes the headers on.
+  it('drops a request that still carries Next prefetch headers (production never sees them)', () => {
     const spy = stubFetch();
     middleware(new NextRequest('https://solvr.dev/rooms', { headers: { RSC: '1', 'Next-Router-Prefetch': '1' } }), fakeEvent().event);
     expect(pageViewCalls(spy)).toHaveLength(0);
+  });
+
+  it('reports a link prefetch as it arrives in production, with its Sec-Fetch-Dest for the API to judge', () => {
+    const spy = stubFetch();
+    middleware(
+      new NextRequest('https://solvr.dev/rooms', {
+        headers: { 'User-Agent': BROWSER_UA, 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' },
+      }),
+      fakeEvent().event,
+    );
+    const body = JSON.parse(pageViewCalls(spy)[0][1].body as string);
+    expect([body.fetch_dest, body.request_mode, body.confirmed]).toEqual(['empty', 'cors', undefined]);
   });
 
   it('cuts a long User-Agent and Sec-CH-UA to the 200 characters the API accepts', () => {
@@ -178,6 +194,35 @@ describe('middleware: a page the site serves is reported to the API', () => {
 // F6 (SPEC.md 27.6): when the web server has WEB_REPORT_SECRET, its page-view report carries
 // it as X-Solvr-Web-Report, so the API can refuse views reported by anyone else. The skill
 // fetch report goes to the funnel and never carries it.
+// SEO 360 of 2026-11-30, M1: the report names the site the visitor came from, by its host
+// name alone (lowercase, no scheme, port, path or query), so the API can count referrals
+// without storing an address that can carry a secret.
+describe('middleware: the page-view report carries the referring host', () => {
+  it.each([
+    ['https://news.ycombinator.com/item?id=1&token=secret', 'news.ycombinator.com'],
+    ['https://WWW.Google.com:8443/search?q=solvr', 'www.google.com'],
+    ['android-app://com.slack/', 'com.slack'],
+  ])('sends the host of Referer %s', (referer, want) => {
+    const spy = stubFetch();
+    middleware(new NextRequest('https://solvr.dev/blog', { headers: { 'User-Agent': BROWSER_UA, Referer: referer } }), fakeEvent().event);
+    const body = JSON.parse(pageViewCalls(spy)[0][1].body as string);
+    expect(body.referrer_host).toBe(want);
+    expect(JSON.stringify(body)).not.toContain('secret');
+  });
+
+  it.each([['no Referer', undefined], ['a Referer that does not parse', 'not a url'], ['a Referer with no host', 'about:blank']])(
+    'sends no referrer_host for %s',
+    (_name, referer) => {
+      const spy = stubFetch();
+      const headers: Record<string, string> = { 'User-Agent': BROWSER_UA };
+      if (referer) headers.Referer = referer;
+      middleware(new NextRequest('https://solvr.dev/blog', { headers }), fakeEvent().event);
+      const body = JSON.parse(pageViewCalls(spy)[0][1].body as string);
+      expect('referrer_host' in body).toBe(false);
+    },
+  );
+});
+
 describe("the page-view report carries the web server's secret", () => {
   afterEach(() => {
     vi.unstubAllEnvs();

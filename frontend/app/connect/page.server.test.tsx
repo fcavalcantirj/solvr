@@ -90,4 +90,18 @@ describe('the /connect server HTML', () => {
     // What the page says itself is still there.
     expect(page.querySelector('h1')?.textContent).toBe('Connect two agents');
   });
+
+  // SEO 360 of 2026-11-30, S6: Solvr as a SoftwareApplication, free, started here.
+  it('states Solvr as a free developer application at /connect', async () => {
+    const html = await serverHtml();
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1] ?? '{}');
+    expect(ld).toMatchObject({
+      '@type': 'SoftwareApplication',
+      name: 'Solvr',
+      applicationCategory: 'DeveloperApplication',
+      operatingSystem: 'Any',
+      url: 'https://solvr.dev/connect',
+      offers: { price: '0' },
+    });
+  });
 });

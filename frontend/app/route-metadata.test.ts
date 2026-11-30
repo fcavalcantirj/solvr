@@ -195,15 +195,19 @@ describe('noindex routes', () => {
     });
   }
 
-  // A page with no canonical names no address; the composer states one, so it previews under it.
-  it('state a preview address only where they state a canonical', async () => {
+  // A noindex page names no canonical and so previews under no address: the composer stated
+  // one until the SEO 360 of 2026-11-30 (canonical plus noindex is a mixed signal).
+  it('state no canonical and no preview address', async () => {
     for (const [path, load] of Object.entries(noindexRoutes)) {
       const metadata = await load();
       const canonical = metadata.alternates?.canonical;
       expect(readPreview(metadata).url, path).toBe(canonical ? `https://solvr.dev${canonical}` : undefined);
     }
     expect(readPreview(await noindexRoutes['/login']()).url).toBeUndefined();
-    expect(readPreview(await noindexRoutes['/posts/new']()).url).toBe('https://solvr.dev/posts/new');
+    const composer = await noindexRoutes['/posts/new']();
+    expect(composer.alternates?.canonical).toBeUndefined();
+    expect(composer.robots).toEqual(NOINDEX);
+    expect(readPreview(composer).url).toBeUndefined();
   });
 
   it('a preview title is the title tag', async () => {

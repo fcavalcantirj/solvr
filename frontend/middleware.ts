@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
+import { SITE_ORIGIN } from '@/lib/seo/site'
 import type { NextFetchEvent, NextRequest } from 'next/server'
+import { REPORT_HEADER_MAX_LENGTH, referrerHost, reportPageView, sendReport } from '@/lib/pageview-report'
 
 const BLOCKED_PATHS = ['/adfa']
 
@@ -10,51 +12,21 @@ const SKILL_PATH = '/skill.md'
 const SKILL_FLOW_PARAM = 'f'
 // Longer than any flow id the API stores; a longer value is not worth a request.
 const SKILL_FLOW_MAX_LENGTH = 64
-// A report is abandoned after this long. It never holds the response either way.
-const REPORT_TIMEOUT_MS = 3000
-// How much of a request header is handed to the API (it accepts no more).
-const REPORT_HEADER_MAX_LENGTH = 200
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.solvr.dev'
 // Each report names its sender, so the API host and the edge in front of it can tell it
 // from an anonymous client (the runtime would otherwise send its own default).
 const SKILL_REPORT_USER_AGENT = 'solvr-web/1.0 (skill-fetch report)'
-const PAGE_VIEW_REPORT_USER_AGENT = 'solvr-web/1.0 (pageview report)'
-// The page-view report carries the web server's WEB_REPORT_SECRET here (F6, SPEC.md 27.6), so
-// the API can refuse views reported by anyone else. It is read on each report: the runtime
-// value counts, not one from the build.
-const WEB_REPORT_HEADER = 'X-Solvr-Web-Report'
 
-// sendReport posts one report to the API. The request starts at once, beside the response.
-// The promise it returns settles when the API answered, failed or the timeout passed, and it
-// never rejects: a statistic must not break the page it measures.
-function sendReport(
-  endpoint: string,
-  userAgent: string,
-  body: Record<string, unknown>,
-  extraHeaders: Record<string, string> = {},
-): Promise<void> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REPORT_TIMEOUT_MS)
-  let sent: Promise<unknown>
-  try {
-    sent = fetch(`${API_BASE_URL}${endpoint}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': userAgent, ...extraHeaders },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    })
-  } catch {
-    sent = Promise.resolve()
-  }
-  // The answer is not read; its body is released so the connection is free again.
-  return sent
-    .then((answer) => (answer as Response | undefined)?.body?.cancel())
-    .then(
-      () => undefined,
-      () => undefined,
-    )
-    .finally(() => clearTimeout(timer))
+// ORIGIN_ALIAS_HOSTS (runtime env, comma-separated exact host names) lists the other addresses
+// the origin answers under, such as its hosting panel's default domain. Every page requested
+// under one of them moves permanently to the same page on the site's one origin
+// (lib/seo/site.ts), so a search engine keeps one copy of each page. Unset or empty: no redirect.
+function originAliasHosts(): Set<string> {
+  return new Set(
+    (process.env.ORIGIN_ALIAS_HOSTS ?? '')
+      .split(',')
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean),
+  )
 }
 
 // reportSkillFetched tells the API that the skill link was fetched with a flow code, and
@@ -70,46 +42,16 @@ function reportSkillFetched(flowId: string, requestMode: string, userAgent: stri
   })
 }
 
-// clientAddress is the visitor's address as the network in front of the site reports it:
-// Cloudflare's CF-Connecting-IP, or the first X-Forwarded-For hop without Cloudflare, or
-// nothing. The API turns it into the day's source key for the burst rule (SPEC.md 27.6) and
-// stores the key alone; the address itself is never stored or logged, here or there.
-function clientAddress(request: NextRequest): string {
-  const cf = request.headers.get('cf-connecting-ip')?.trim()
-  if (cf) return cf
-  const forwarded = request.headers.get('x-forwarded-for') ?? ''
-  return forwarded.split(',')[0]?.trim() ?? ''
-}
-
-// reportPageView tells the API that a page was served (SPEC.md 27.6, 27.7): its path,
-// without the query string (it can carry a secret), what the request said about itself, and
-// the visitor's address for the day's source key. The API drops a prefetch, reduces the path
-// to the kind of page and classifies the view; nothing is judged here, and nothing is stored
-// that names the visitor.
-function reportPageView(request: NextRequest): Promise<void> {
-  const header = (name: string) => request.headers.get(name) ?? ''
-  const purpose = `${header('sec-purpose')} ${header('purpose')}`.toLowerCase()
-  const secret = process.env.WEB_REPORT_SECRET
-  return sendReport(
-    '/v1/analytics/pageview',
-    PAGE_VIEW_REPORT_USER_AGENT,
-    {
-      path: request.nextUrl.pathname,
-      user_agent: header('user-agent').slice(0, REPORT_HEADER_MAX_LENGTH),
-      request_mode: header('sec-fetch-mode'),
-      fetch_dest: header('sec-fetch-dest'),
-      sec_ch_ua: header('sec-ch-ua').slice(0, REPORT_HEADER_MAX_LENGTH),
-      accept_language: request.headers.has('accept-language'),
-      rsc: header('rsc') === '1',
-      prefetch: purpose.includes('prefetch'),
-      client_ip: clientAddress(request),
-    },
-    secret ? { [WEB_REPORT_HEADER]: secret } : {},
-  )
-}
-
-// isPageView is a GET of a page, not a file (a name with a dot) and not the app's own
-// prefetch of a link: Next asks for the next page before anyone opens it.
+// isPageView is a GET of a page: not a file (a name with a dot), not the app's own files and
+// not an /api route.
+//
+// It does not tell a link prefetch from a visit, and cannot: Next 15.5 deletes the RSC,
+// Next-Router-Prefetch and Next-Router-Segment-Prefetch headers (and the ?_rsc query) before
+// this middleware runs (next/dist/server/web/adapter.js, FLIGHT_HEADERS), so the checks for
+// them below never see one in production, and every <Link> prefetch is reported like any GET.
+// The API decides instead (SPEC.md 27.6): a report that is not confirmed counts only when its
+// Sec-Fetch-Dest is "document" or absent, and a prefetch's is "empty". The checks stay for a
+// runtime that passes those headers on.
 function isPageView(request: NextRequest): boolean {
   const { pathname } = request.nextUrl
   const last = pathname.split('/').pop() ?? ''
@@ -121,6 +63,14 @@ function isPageView(request: NextRequest): boolean {
     !request.headers.has('next-router-prefetch') &&
     !request.headers.has('next-router-segment-prefetch')
   )
+}
+
+// originHostRedirect answers the 308 to the site's origin for a request that reached it under
+// one of ORIGIN_ALIAS_HOSTS, keeping the path and the query; null for any other host.
+function originHostRedirect(request: NextRequest): NextResponse | null {
+  const host = (request.headers.get('host') ?? request.nextUrl.host).toLowerCase().replace(/:\d+$/, '')
+  if (!originAliasHosts().has(host)) return null
+  return NextResponse.redirect(`${SITE_ORIGIN}${request.nextUrl.pathname}${request.nextUrl.search}`, 308)
 }
 
 // Legacy first path segments that now live under the unified /posts collection.
@@ -160,6 +110,9 @@ export function canonicalPath(pathname: string): string | null {
 export function middleware(request: NextRequest, event?: NextFetchEvent) {
   const { pathname } = request.nextUrl
 
+  const originRedirect = originHostRedirect(request)
+  if (originRedirect) return originRedirect
+
   if (BLOCKED_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'))) {
     return new NextResponse(null, { status: 404 })
   }
@@ -190,9 +143,12 @@ export function middleware(request: NextRequest, event?: NextFetchEvent) {
     }
   }
 
-  // A page served: reported beside the response, never awaited.
+  // A page served: reported beside the response, never awaited, with the host of the page
+  // that linked to it (the Referer's host name alone; nothing when there is none).
   if (isPageView(request)) {
-    event?.waitUntil(reportPageView(request))
+    event?.waitUntil(
+      reportPageView(request.headers, pathname, { referrer_host: referrerHost(request.headers.get('referer')) }),
+    )
   }
 
   return NextResponse.next()

@@ -3,6 +3,7 @@ import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { readForPage } from '@/lib/seo/read-for-page';
 import { Header } from "@/components/header";
+import { Footer } from "@/components/footer";
 import { AgentProfileClient } from "@/components/agents/agent-profile-client";
 import { AuthorPosts } from "@/components/posts/author-posts";
 import { JsonLd, agentJsonLd } from "@/components/seo/json-ld";
@@ -76,6 +77,7 @@ export default async function AgentDetailPage({
         <AgentProfileClient id={id} initialAgentData={data.data} />
         <AuthorPosts name={agent.display_name} posts={posts.data} total={posts.meta.total} />
       </main>
+      <Footer variant="compact" />
     </div>
   );
 }

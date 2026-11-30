@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
@@ -36,11 +36,12 @@ import { AmcpRecovery } from '@/components/amcp/amcp-recovery';
 import { IpfsApi } from '@/components/ipfs/ipfs-api';
 
 let writeText: ReturnType<typeof vi.fn>;
-const copyButtons = () => screen.getAllByRole('button', { name: /^cop(y|ied)$/i });
+const copyButtons = (root?: HTMLElement) =>
+  (root ? within(root) : screen).getAllByRole('button', { name: /^cop(y|ied)$/i });
 
-/** Presses every Copy button now on the page, in order, and returns what each reported. */
-async function pressEveryCopy(): Promise<Array<Record<string, unknown>>> {
-  const buttons = copyButtons();
+/** Presses every Copy button now on the page (or in `root`), in order, and returns what each reported. */
+async function pressEveryCopy(root?: HTMLElement): Promise<Array<Record<string, unknown>>> {
+  const buttons = copyButtons(root);
   for (const [i, button] of buttons.entries()) {
     fireEvent.click(button);
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(i + 1));
@@ -218,7 +219,9 @@ describe('/api-docs', () => {
     const firstEndpoint = screen.getAllByText('/search', { selector: 'code' })[0];
     fireEvent.click(firstEndpoint.closest('button')!);
 
-    expect(await pressEveryCopy()).toEqual([{ surface: 'api_docs', item: 'endpoint_response' }]);
+    // Every group's list is in the DOM (closed ones hidden); the open one holds the copy button.
+    const list = firstEndpoint.closest<HTMLElement>('[id^="endpoints-"]')!;
+    expect(await pressEveryCopy(list)).toEqual([{ surface: 'api_docs', item: 'endpoint_response' }]);
     expectNoCopiedText();
   });
 });

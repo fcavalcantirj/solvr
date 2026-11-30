@@ -106,6 +106,19 @@ describe('GuidesPage', () => {
     expect(container.querySelector('.animate-carousel')).toBeNull();
   });
 
+  // SEO 360 of 2026-11-30, S6: the guides as an ItemList, in the order the page lists them.
+  it('states the guides as an ItemList in page order', async () => {
+    const html = renderToStaticMarkup(await GuidesPage());
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1] ?? '{}');
+    const ordered = GUIDE_GROUPS.flatMap((group) => group.guides);
+    expect(ld['@type']).toBe('ItemList');
+    expect(ld.numberOfItems).toBe(ordered.length);
+    expect(ld.itemListElement.map((i: { url: string }) => i.url)).toEqual(
+      ordered.map((guide) => `https://solvr.dev/docs/guides/${guide.slug}`),
+    );
+    expect(ld.itemListElement.map((i: { name: string }) => i.name)).toEqual(ordered.map((guide) => guide.title));
+  });
+
   it('is a server-rendered page: no client-only code', () => {
     const source = readFileSync(join(process.cwd(), 'app/docs/guides/page.tsx'), 'utf8');
     expect(source).not.toMatch(/^["']use client["']/m);

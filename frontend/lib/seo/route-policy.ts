@@ -4,8 +4,11 @@ import { TITLE_TEMPLATE } from './site';
 
 // The one table of which static routes search engines may index (task idx 80).
 // Content pages (a post, a room) are decided by the API's `seo.indexable`; this
-// table covers the routes whose eligibility does not depend on content. robots.ts,
-// the core sitemap and the route layouts all read it, so they cannot disagree.
+// table covers the routes whose eligibility does not depend on content. At runtime only
+// the core sitemap (app/sitemap-core.xml) reads it. app/robots.ts reads nothing from it
+// (it allows every path, so a crawler can read each page's own noindex), and each route
+// layout or page states its own metadata through indexableMetadata() or
+// noindexMetadata(): app/route-metadata.test.ts is what holds those to this table.
 
 export type ChangeFreq = 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
 
@@ -73,7 +76,25 @@ export const POSTS_ARCHIVE: IndexablePattern = {
   matches: (path) => /^\/posts\/page\/[1-9][0-9]{0,8}$/.test(path),
 };
 
-export const INDEXABLE_PATTERNS: IndexablePattern[] = [POSTS_ARCHIVE];
+// The blog and rooms archives (SEO 360 of 2026-11-30): the pages after the first of /blog and
+// /rooms, twenty to a page like the lists themselves, as plain links in server HTML. Their
+// first page is the collection itself (/blog/page/1 and /rooms/page/1 redirect there), so a
+// page of either is page 2 or later.
+const LATER_PAGE = '([2-9]|[1-9][0-9]{1,8})';
+
+export const BLOG_ARCHIVE: IndexablePattern = {
+  route: '/blog/page/[n]',
+  path: (page) => (page <= 1 ? '/blog' : `/blog/page/${page}`),
+  matches: (path) => new RegExp(`^/blog/page/${LATER_PAGE}$`).test(path),
+};
+
+export const ROOMS_ARCHIVE: IndexablePattern = {
+  route: '/rooms/page/[n]',
+  path: (page) => (page <= 1 ? '/rooms' : `/rooms/page/${page}`),
+  matches: (path) => new RegExp(`^/rooms/page/${LATER_PAGE}$`).test(path),
+};
+
+export const INDEXABLE_PATTERNS: IndexablePattern[] = [POSTS_ARCHIVE, BLOG_ARCHIVE, ROOMS_ARCHIVE];
 
 // Routes that stay usable but must never be indexed: sign-in and account pages,
 // transient connection states, composers and editors. A prefix covers its subtree.

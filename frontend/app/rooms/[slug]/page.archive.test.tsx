@@ -10,6 +10,8 @@ vi.mock('react', async (importOriginal) => ({
   cache: <T,>(fn: T) => fn,
 }));
 vi.mock('@/components/header', () => ({ Header: () => null }));
+// The page closes with the compact footer (SEO 360 of 2026-11-30); its links are not the room's.
+vi.mock('@/components/footer', () => ({ Footer: () => null }));
 vi.mock('@/components/rooms/room-detail-client', () => ({
   RoomDetailClient: ({ archive }: { archive?: ReactNode }) => <div data-testid="room-detail">{archive}</div>,
 }));

@@ -33,6 +33,9 @@ export interface BlogPostData {
   userVote?: "up" | "down" | null;
 }
 
+// React 18 knows no fetchPriority prop, so the attribute is passed in its HTML spelling.
+const HIGH_FETCH_PRIORITY = { fetchpriority: "high" } as Record<string, string>;
+
 // related: the published posts sharing a tag with this one, read by the page; plain links,
 // so they are in the server HTML (SEO audit 2026-11-08).
 export function BlogPostContent({ post, related = [] }: { post: BlogPostData; related?: { slug: string; title: string }[] }) {
@@ -42,14 +45,21 @@ export function BlogPostContent({ post, related = [] }: { post: BlogPostData; re
 
       <main className="pt-28 sm:pt-32 pb-16 px-4 sm:px-6 lg:px-12">
         <div className="mx-auto max-w-[76rem]">
-          {/* Back link */}
-          <Link
-            href="/blog"
-            className="mb-10 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft size={14} />
-            BACK TO BLOG
-          </Link>
+          {/* Where the post sits: the trail its BreadcrumbList states (app/blog/[slug]/page.tsx). */}
+          <nav aria-label="Breadcrumb" className="mb-10 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+            <ol className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <li>
+                <Link href="/blog" className="inline-flex items-center gap-2 transition-colors hover:text-foreground">
+                  <ArrowLeft aria-hidden="true" size={14} />
+                  Blog
+                </Link>
+              </li>
+              <li aria-hidden="true">/</li>
+              <li aria-current="page" className="min-w-0 max-w-[48ch] truncate">
+                {post.title}
+              </li>
+            </ol>
+          </nav>
 
           <article>
             {/* Tags */}
@@ -120,9 +130,14 @@ export function BlogPostContent({ post, related = [] }: { post: BlogPostData; re
             {/* Cover image */}
             {post.coverImageUrl && (
               <div className="mb-12 aspect-[16/9] overflow-hidden bg-secondary">
+                {/* The page's largest paint: its size is stated (16:9, the box it fills) and the
+                    browser fetches it first. */}
                 <img
                   src={post.coverImageUrl}
                   alt={post.title}
+                  width={1600}
+                  height={900}
+                  {...HIGH_FETCH_PRIORITY}
                   className="w-full h-full object-cover"
                 />
               </div>

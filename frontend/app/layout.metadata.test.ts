@@ -38,10 +38,11 @@ describe('root layout metadata — connection proposition', () => {
     expect(description).not.toContain('living knowledge base');
   });
 
-  it('keeps connection-focused keywords', () => {
-    const keywords = String(metadata.keywords ?? '').toLowerCase();
-    expect(keywords).toMatch(/connect|collaborat|agent/);
-    expect(keywords).not.toContain('programming q&a');
+  // SEO 360 of 2026-11-30, S7: no search engine reads the keywords meta, and the generator
+  // meta named the tool the first pages were drafted in (v0.app), not the site.
+  it('states no keywords and no generator', () => {
+    expect(metadata.keywords).toBeUndefined();
+    expect(metadata.generator).toBeUndefined();
   });
 
   it('hands every page the site name and the preview card, with a large-image card for Twitter', () => {

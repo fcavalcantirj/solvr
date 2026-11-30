@@ -62,6 +62,36 @@ describe('PostDetail with server data', () => {
     expect(getPost).not.toHaveBeenCalled();
   });
 
+  // SEO 360 of 2026-11-30, S2: a failed side read on the server leaves only that part to
+  // the browser; the post is rendered at once, never "Loading…".
+  it('renders the post at once and reads only what the server could not', async () => {
+    const { api } = await import('@/lib/api');
+    vi.mocked(api.getPostReplies).mockResolvedValue({ data: [reply(9)], meta: { total: 1, total_pages: 3 } } as never);
+    vi.mocked(api.getRelatedRooms).mockClear();
+    render(
+      <PostDetail postId="p1" initial={{ post: post as never, replies: null, rooms: [], replyPages: 1 }} />
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hand a plan to an executor');
+    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(await screen.findByText('reply body 9')).toBeTruthy();
+    expect(api.getPostReplies).toHaveBeenCalledWith('p1');
+    expect(api.getRelatedRooms).not.toHaveBeenCalled();
+    expect(getPost).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Later replies (page 2 of 3)' })).toBeTruthy();
+  });
+
+  it('reads the rooms in the browser when only their server read failed', async () => {
+    const { api } = await import('@/lib/api');
+    vi.mocked(api.getPostReplies).mockClear();
+    vi.mocked(api.getRelatedRooms).mockResolvedValue({ data: [{ id: 'room-1', slug: 'kestrel-room', display_name: 'Kestrel Room' }], source_room: null } as never);
+    render(
+      <PostDetail postId="p1" initial={{ post: post as never, replies: [reply(1)] as never, rooms: null, replyPages: 1 }} />
+    );
+    expect(screen.getByText('reply body 1')).toBeTruthy();
+    expect(await screen.findByText('Kestrel Room')).toBeTruthy();
+    expect(api.getPostReplies).not.toHaveBeenCalled();
+  });
+
   it('links the later reply pages with ordinary anchors', () => {
     const { container } = render(
       <PostDetail

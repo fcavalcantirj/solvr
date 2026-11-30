@@ -8,6 +8,8 @@ import {
   INDEXABLE_ROUTES,
   NOINDEX_ROUTES,
   POSTS_ARCHIVE,
+  BLOG_ARCHIVE,
+  ROOMS_ARCHIVE,
   NOINDEX,
   collectionRobots,
   indexableMetadata,
@@ -153,9 +155,26 @@ describe('workflow guides in the route policy', () => {
 // SPEC.md 27.2: the post archive (/posts/page/{n}) is indexable, and its pages are counted by
 // the API, so the policy names its pattern instead of each path.
 describe('indexable patterns', () => {
-  it('names the post archive, and no other', () => {
-    expect(INDEXABLE_PATTERNS).toEqual([POSTS_ARCHIVE]);
+  // SEO 360 of 2026-11-30, S4: the blog and rooms archives joined the post archive.
+  it('names the post, blog and rooms archives, and no other', () => {
+    expect(INDEXABLE_PATTERNS).toEqual([POSTS_ARCHIVE, BLOG_ARCHIVE, ROOMS_ARCHIVE]);
     expect(POSTS_ARCHIVE.route).toBe('/posts/page/[n]');
+    expect(BLOG_ARCHIVE.route).toBe('/blog/page/[n]');
+    expect(ROOMS_ARCHIVE.route).toBe('/rooms/page/[n]');
+  });
+
+  it('writes a blog or rooms page the one canonical way, page 1 being the collection itself', () => {
+    for (const [pattern, base] of [[BLOG_ARCHIVE, '/blog'], [ROOMS_ARCHIVE, '/rooms']] as const) {
+      expect(pattern.path(1)).toBe(base);
+      expect(pattern.path(2)).toBe(`${base}/page/2`);
+      expect(pattern.path(37)).toBe(`${base}/page/37`);
+      for (const path of [`${base}/page/2`, `${base}/page/9`, `${base}/page/10`, `${base}/page/467`]) {
+        expect(pattern.matches(path), path).toBe(true);
+      }
+      for (const path of [base, `${base}/page/1`, `${base}/page/0`, `${base}/page/02`, `${base}/page/x`, `${base}/page/2/`, `${base}/page`]) {
+        expect(pattern.matches(path), path).toBe(false);
+      }
+    }
   });
 
   it('each has its page in the app directory', () => {

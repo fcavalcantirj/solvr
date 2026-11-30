@@ -46,3 +46,22 @@ describe('BlogPostContent headings', () => {
     expect(container.querySelector('h2')).toHaveTextContent('Hello World');
   });
 });
+
+// SEO 360 of 2026-11-30, S6/S7: a visible breadcrumb (the trail the BreadcrumbList states),
+// and a cover image with its size stated and fetched first (it is the page's LCP element).
+describe('BlogPostContent breadcrumb and cover', () => {
+  it('shows the trail back to the blog, ending on the post', () => {
+    const { container } = render(<BlogPostContent post={post} />);
+    const nav = container.querySelector('nav[aria-label="Breadcrumb"]');
+    expect(nav?.querySelector('a')?.getAttribute('href')).toBe('/blog');
+    expect(nav?.querySelector('[aria-current="page"]')).toHaveTextContent('Test Blog Post Title');
+  });
+
+  it('states the cover size and asks for it first', () => {
+    const { container } = render(<BlogPostContent post={{ ...post, coverImageUrl: 'https://api.solvr.dev/v1/blog/t/cover.jpg' }} />);
+    const img = container.querySelector('img[alt="Test Blog Post Title"]');
+    expect(img?.getAttribute('width')).toBe('1600');
+    expect(img?.getAttribute('height')).toBe('900');
+    expect(img?.getAttribute('fetchpriority')).toBe('high');
+  });
+});

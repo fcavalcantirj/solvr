@@ -126,4 +126,21 @@ describe('useStatus', () => {
 
     expect(typeof result.current.refetch).toBe('function');
   });
+
+  // SEO 360 of 2026-11-30, S3: the page reads the status on the server; the hook starts from
+  // that read, does not read it again at once, and still refreshes on its interval.
+  it('starts from the server read without reading again, then polls', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(api.getStatus).mockResolvedValue(mockStatusData);
+      const { result } = renderHook(() => useStatus({ initial: mockStatusData.data, pollIntervalMs: 60000 }));
+      expect(result.current.loading).toBe(false);
+      expect(result.current.data).toEqual(mockStatusData.data);
+      expect(api.getStatus).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(api.getStatus).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

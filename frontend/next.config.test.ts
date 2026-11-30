@@ -92,6 +92,12 @@ describe('next.config skill file canonical', () => {
  * nonce: no framing, a referrer policy, a permissions policy, and nosniff at the origin too.
  * A CSP is a separate task (the Google tag's inline script needs a nonce pipeline).
  */
+describe('next.config X-Powered-By', () => {
+  it('sends no X-Powered-By header', () => {
+    expect(nextConfig.poweredByHeader).toBe(false);
+  });
+});
+
 describe('next.config security headers', () => {
   it('answers every path with the four security headers', async () => {
     const all = await headerRuleFor('/:path*');

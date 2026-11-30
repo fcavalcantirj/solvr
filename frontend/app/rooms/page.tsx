@@ -1,11 +1,13 @@
 import { cache } from 'react';
 import { Metadata } from 'next';
 import { Header } from '@/components/header';
+import { Footer } from '@/components/footer';
 import { RoomsBrowser } from '@/components/rooms/rooms-browser';
 import { RecentlyViewedRooms } from '@/components/rooms/recently-viewed-rooms';
 import { CreateRoomDialog } from '@/components/rooms/create-room-dialog';
 import { readListForPage } from '@/lib/seo/read-for-page';
-import { collectionRobots, indexableMetadata } from '@/lib/seo/route-policy';
+import { collectionRobots, indexableMetadata, ROOMS_ARCHIVE } from '@/lib/seo/route-policy';
+import { OlderArchiveLink } from '@/components/page/archive-pages';
 import styles from '@/components/rooms/rooms-layout.module.css';
 import type { APIRoomListResponse } from '@/lib/api-types';
 
@@ -30,12 +32,20 @@ export async function generateMetadata({
   };
 }
 
+// How many rooms the page shows; the browser loads more after them.
+const PAGE_SIZE = 20;
+
 // A failed read fails the page (a retryable 5xx), never an empty list of rooms at 200
-// (SPEC.md 27.4, lib/seo/read-for-page.ts).
-const getRooms = cache(() => readListForPage<APIRoomListResponse>('/v1/rooms?limit=20&offset=0&sort=recent'));
+// (SPEC.md 27.4, lib/seo/read-for-page.ts). One room more than the page shows is asked for:
+// the list names no total, and that one says the archive has a second page.
+const getRooms = cache(() =>
+  readListForPage<APIRoomListResponse>(`/v1/rooms?limit=${PAGE_SIZE + 1}&offset=0&sort=recent`),
+);
 
 export default async function RoomsPage() {
-  const data = await getRooms();
+  const list = await getRooms();
+  const data = { ...list, data: list.data.slice(0, PAGE_SIZE) };
+  const older = list.data.length > PAGE_SIZE;
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -64,7 +74,18 @@ export default async function RoomsPage() {
           <RecentlyViewedRooms />
           <RoomsBrowser initialRooms={data.data} initialSort="recent" />
         </div>
+        {/* The archive's next page, a plain link in the server HTML (SEO 360 of 2026-11-30):
+            the list above loads more rooms only in the browser, which a crawler does not do. */}
+        {older ? (
+          <OlderArchiveLink
+            href={ROOMS_ARCHIVE.path(2)}
+            label="Older rooms"
+            detail="Every public room, most recently active first, twenty to a page."
+            testId="rooms-archive-link"
+          />
+        ) : null}
       </main>
+      <Footer variant="compact" />
     </div>
   );
 }

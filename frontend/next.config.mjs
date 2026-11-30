@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone', // Required for Docker deployment
+  // No X-Powered-By: Next.js on any answer (SEO 360 of 2026-11-30): it tells a scanner the
+  // framework and helps no one else.
+  poweredByHeader: false,
   typescript: {
     ignoreBuildErrors: true,
   },

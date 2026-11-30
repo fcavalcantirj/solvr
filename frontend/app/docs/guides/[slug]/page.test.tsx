@@ -67,7 +67,8 @@ async function serverHtml(slug: string): Promise<string> {
 async function ownWords(slug: string): Promise<number> {
   const { container } = render(await GuidePage(params(slug)));
   const main = container.querySelector('main')!.cloneNode(true) as HTMLElement;
-  main.querySelectorAll('[data-testid="guide-prompt"], [data-testid="more-guides"]').forEach((node) => node.remove());
+  // Structured data is not words the guide shows.
+  main.querySelectorAll('script, [data-testid="guide-prompt"], [data-testid="more-guides"]').forEach((node) => node.remove());
   return words(main.innerHTML).split(' ').filter(Boolean).length;
 }
 
@@ -265,6 +266,20 @@ describe('guide metadata and missing guides', () => {
       expect(meta.description).toBe(guide.description);
       expect(meta.alternates?.canonical).toBe(`/docs/guides/${guide.slug}`);
       expect(meta.openGraph).toMatchObject({ title: `${guide.title} | Solvr`, url: `https://solvr.dev/docs/guides/${guide.slug}` });
+    }
+  });
+
+  // SEO 360 of 2026-11-30, S6: each guide is a TechArticle under its own title and description.
+  it('states each guide as a TechArticle at its canonical URL, beside its breadcrumb', async () => {
+    for (const guide of WORKFLOW_GUIDES) {
+      const html = await serverHtml(guide.slug);
+      const blocks = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+      expect(blocks.map((b) => b['@type']).sort(), guide.slug).toEqual(['BreadcrumbList', 'TechArticle']);
+      expect(blocks.find((b) => b['@type'] === 'TechArticle')).toMatchObject({
+        headline: guide.title,
+        description: guide.description,
+        url: `https://solvr.dev/docs/guides/${guide.slug}`,
+      });
     }
   });
 

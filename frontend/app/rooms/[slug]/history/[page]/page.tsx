@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Header } from "@/components/header";
+import { Footer } from "@/components/footer";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { CAPTION } from "@/components/page/caption";
 import styles from "@/components/rooms/rooms-layout.module.css";
@@ -44,15 +45,21 @@ const getHistory = cache((slug: string, page: string) =>
   apiGet<{ data: APIRoomHistoryPage }>(`/v1/rooms/${encodeURIComponent(slug)}/history/${page}`)
 );
 
+// A refusal the API answers on purpose (404, and 401/403 for a private room or transcript):
+// the public cannot read the page, so it is a real 404. A 5xx or 429 is the API failing.
+function refused(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 429;
+}
+
 // load answers the page's data, a real 404 for a room or range the public cannot
 // read, and throws (a retryable 5xx) when the API itself fails.
 async function load(slug: string, page: string) {
   if (!PAGE_NUMBER.test(page)) notFound();
   const room = await getRoom(slug);
-  if (room.status === 404 || room.status === 401 || room.status === 403) notFound();
+  if (refused(room.status)) notFound();
   if (!room.data?.data?.room) throw new Error(`room ${slug}: API answered ${room.status}`);
   const history = await getHistory(slug, page);
-  if (history.status === 404) notFound();
+  if (refused(history.status)) notFound();
   if (!history.data?.data) throw new Error(`room ${slug} history ${page}: API answered ${history.status}`);
   return { room: room.data.data, history: history.data.data };
 }
@@ -184,6 +191,7 @@ export default async function RoomHistoryPage({ params }: { params: Params }) {
           </nav>
         </article>
       </main>
+      <Footer variant="compact" />
     </div>
   );
 }

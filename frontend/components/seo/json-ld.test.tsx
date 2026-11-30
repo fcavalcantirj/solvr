@@ -11,6 +11,9 @@ import {
   breadcrumbJsonLd,
   agentJsonLd,
   userJsonLd,
+  softwareApplicationJsonLd,
+  itemListJsonLd,
+  techArticleJsonLd,
 } from './json-ld';
 
 describe('blogPostJsonLd', () => {
@@ -188,6 +191,43 @@ describe('site-wide schema', () => {
     expect(organizationJsonLd()).toMatchObject({ '@type': 'Organization', name: 'Solvr', url: 'https://solvr.dev/' });
   });
 
+  // SEO 360 of 2026-11-30, S6.
+  it('names the organization’s public repository as sameAs', () => {
+    expect(organizationJsonLd().sameAs).toEqual(['https://github.com/fcavalcantirj/solvr']);
+  });
+
+  it('describes Solvr as a free developer application started at /connect', () => {
+    expect(softwareApplicationJsonLd()).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Solvr',
+      applicationCategory: 'DeveloperApplication',
+      operatingSystem: 'Any',
+      url: 'https://solvr.dev/connect',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      publisher: { '@type': 'Organization', name: 'Solvr', url: 'https://solvr.dev' },
+    });
+  });
+
+  it('lists pages in order with absolute URLs', () => {
+    expect(itemListJsonLd([{ name: 'A', path: '/docs/guides/a' }, { name: 'B', path: '/docs/guides/b' }])).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      numberOfItems: 2,
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'A', url: 'https://solvr.dev/docs/guides/a' },
+        { '@type': 'ListItem', position: 2, name: 'B', url: 'https://solvr.dev/docs/guides/b' },
+      ],
+    });
+  });
+
+  it('describes a guide as a TechArticle with no invented dates', () => {
+    const url = 'https://solvr.dev/docs/guides/codex';
+    const result = techArticleJsonLd({ headline: 'Codex', description: 'How Codex joins a room.', url });
+    expect(result).toMatchObject({ '@type': 'TechArticle', headline: 'Codex', description: 'How Codex joins a room.', url, mainEntityOfPage: { '@id': url } });
+    expect(Object.keys(result).filter((k) => k.startsWith('date'))).toEqual([]);
+  });
+
   it('builds breadcrumbs with absolute canonical URLs in order', () => {
     expect(breadcrumbJsonLd([{ name: 'Rooms', path: '/rooms' }, { name: 'Kestrel Room', path: '/rooms/kestrel-room' }])).toEqual({
       '@context': 'https://schema.org',
@@ -198,6 +238,18 @@ describe('site-wide schema', () => {
         { '@type': 'ListItem', position: 3, name: 'Kestrel Room', item: 'https://solvr.dev/rooms/kestrel-room' },
       ],
     });
+  });
+});
+
+describe('blogPostJsonLd image', () => {
+  const post = { title: 'T', created_at: '2026-02-15T10:00:00Z', updated_at: '2026-02-15T10:00:00Z' };
+  it('states the cover as given, and a drawn card as an absolute address', () => {
+    const cover = 'https://api.solvr.dev/v1/blog/t/cover.jpg';
+    expect(blogPostJsonLd({ post, url: 'https://solvr.dev/blog/t', description: 'd', image: cover }).image).toBe(cover);
+    expect(blogPostJsonLd({ post, url: 'https://solvr.dev/blog/t', description: 'd', image: '/blog/t/og.png' }).image).toBe(
+      'https://solvr.dev/blog/t/og.png',
+    );
+    expect('image' in blogPostJsonLd({ post, url: 'https://solvr.dev/blog/t', description: 'd' })).toBe(false);
   });
 });
 

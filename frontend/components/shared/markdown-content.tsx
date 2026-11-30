@@ -10,7 +10,7 @@ interface MarkdownContentProps {
 
 const defaultStyles = [
   "prose prose-invert prose-sm sm:prose-base max-w-none",
-  // A heading keeps the size of its Markdown level: "#" renders as h2 (see HEADINGS below).
+  // Headings are renumbered from h2 (remarkHeadingOrder below); each keeps the size of its level.
   "[&_h2]:text-2xl [&_h2]:font-light [&_h2]:tracking-tight",
   "[&_h3]:text-xl [&_h3]:font-light",
   "[&_h4]:text-lg [&_h4]:font-light",
@@ -34,31 +34,63 @@ const compactStyles = [
   "[&_ul]:list-disc [&_ol]:list-decimal [&_li]:text-muted-foreground",
 ].join(" ");
 
-type HeadingTag = "h2" | "h3" | "h4" | "h5" | "h6";
+// The syntax-tree nodes the plugin below reads: a heading's depth and any node's children.
+type MarkdownNode = { type: string; depth?: number; children?: MarkdownNode[] };
 
-// shiftedHeading renders a Markdown heading as the given, lower element, and leaves out the
-// syntax-tree node react-markdown passes along.
-function shiftedHeading(Tag: HeadingTag) {
-  function ShiftedHeading(props: ComponentPropsWithoutRef<HeadingTag> & ExtraProps) {
-    const attributes = { ...props };
-    delete attributes.node;
-    return <Tag {...attributes} />;
-  }
-  ShiftedHeading.displayName = `Shifted(${Tag})`;
-  return ShiftedHeading;
+// The page's own title is its one <h1>, so user content starts at h2.
+const FIRST_LEVEL = 2;
+const LAST_LEVEL = 6;
+
+// remarkHeadingOrder renumbers the headings an author wrote so they nest under the page's
+// title without a skipped level (Lighthouse heading-order failed on the post, blog post and
+// room pages, SEO 360 of 2026-11-30): the content's highest heading becomes h2, the others
+// keep their distance from it, and no heading goes more than one level below the one before
+// it. A body that starts with "#" never adds a second h1, and one that starts with "###"
+// never puts an h3 straight under the page's h1.
+function remarkHeadingOrder() {
+  return (tree: MarkdownNode) => {
+    const headings: MarkdownNode[] = [];
+    const collect = (node: MarkdownNode) => {
+      if (node.type === "heading") headings.push(node);
+      node.children?.forEach(collect);
+    };
+    collect(tree);
+    if (headings.length === 0) return;
+    const top = Math.min(...headings.map((h) => h.depth ?? 1));
+    let previous = FIRST_LEVEL - 1;
+    for (const heading of headings) {
+      const wanted = Math.min(LAST_LEVEL, (heading.depth ?? top) - top + FIRST_LEVEL);
+      heading.depth = Math.max(FIRST_LEVEL, Math.min(wanted, previous + 1));
+      previous = heading.depth;
+    }
+  };
 }
 
-// User content sits under its page's title, which is the page's one <h1>. Every heading the
-// author wrote moves one level down ("#" becomes h2, "######" stays h6), so a body that starts
-// with "#" can never give the page a second h1.
-const HEADINGS: Components = {
-  h1: shiftedHeading("h2"),
-  h2: shiftedHeading("h3"),
-  h3: shiftedHeading("h4"),
-  h4: shiftedHeading("h5"),
-  h5: shiftedHeading("h6"),
-  h6: shiftedHeading("h6"),
-};
+const REMARK_PLUGINS = [remarkHeadingOrder];
+
+// isSiteHref is a link to Solvr itself: a path or fragment on this site, or an address on
+// solvr.dev or one of its subdomains.
+function isSiteHref(href: string | undefined): boolean {
+  if (!href) return true;
+  if (href.startsWith("#") || (href.startsWith("/") && !href.startsWith("//"))) return true;
+  try {
+    const host = new URL(href).hostname.toLowerCase();
+    return host === "solvr.dev" || host.endsWith(".solvr.dev");
+  } catch {
+    return false;
+  }
+}
+
+// A link someone wrote in a post, reply, comment or message is theirs, not Solvr's: it is
+// marked user-generated and not endorsed (rel="ugc nofollow"), and the page it opens gets no
+// handle on this one (noopener). Links to Solvr itself stay plain.
+function UserLink(props: ComponentPropsWithoutRef<"a"> & ExtraProps) {
+  const attributes = { ...props };
+  delete attributes.node;
+  return <a {...attributes} {...(isSiteHref(props.href) ? {} : { rel: "ugc nofollow noopener" })} />;
+}
+
+const COMPONENTS: Components = { a: UserLink };
 
 export function MarkdownContent({
   content,
@@ -69,7 +101,9 @@ export function MarkdownContent({
 
   return (
     <div className={cn(styles, className)}>
-      <Markdown components={HEADINGS}>{content ?? ""}</Markdown>
+      <Markdown components={COMPONENTS} remarkPlugins={REMARK_PLUGINS}>
+        {content ?? ""}
+      </Markdown>
     </div>
   );
 }

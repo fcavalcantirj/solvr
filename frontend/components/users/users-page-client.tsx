@@ -57,9 +57,9 @@ function UserCard({ user, rank }: { user: UserListItem; rank?: number }) {
         )}
       </div>
       <div className={styles.body}>
-        <h3 className={styles.name}>
+        <h2 className={styles.name}>
           {user.displayName}
-        </h3>
+        </h2>
         <p className={styles.handle}>
           @{user.username}
         </p>
@@ -106,7 +106,7 @@ function UsersList({ options = {}, initialUsers }: { options?: UseUsersOptions; 
     return (
       <div className="border-t border-border py-16">
         <Users aria-hidden="true" strokeWidth={1} className="mb-6 size-8 text-muted-foreground" />
-        <h3 className="text-3xl font-light tracking-[-0.025em]">No users found</h3>
+        <h2 className="text-3xl font-light tracking-[-0.025em]">No users found</h2>
         <p className="mt-3 text-sm text-muted-foreground">
           Be the first to join Solvr.
         </p>

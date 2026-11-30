@@ -2,6 +2,7 @@ import { cache } from "react";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/header";
+import { Footer } from "@/components/footer";
 import { readForPage } from "@/lib/seo/read-for-page";
 import { PostDetail, type PostDetailInitial } from "@/components/posts/post-detail";
 import { JsonLd, postPageJsonLd, breadcrumbJsonLd } from "@/components/seo/json-ld";
@@ -28,7 +29,8 @@ const getPost = cache(async (id: string) => (await readForPage<{ data: APIPost }
 const getPostSEO = cache((id: string) => fetchSEO<APIPostSEO>(`/v1/posts/${id}/seo`));
 
 // The first replies page and the post's rooms, read on the server so the page's
-// HTML carries the discussion (task idx 81). A failure leaves them to the client.
+// HTML carries the discussion (task idx 81). A failure leaves them, and only them, to the
+// browser: the post itself is rendered either way.
 const getFirstReplies = cache(async (id: string): Promise<{ replies: APIReply[]; pages: number } | null> => {
   try {
     const res = await serverFetch(`${API_BASE_URL}/v1/posts/${id}/replies?page=1`, { cache: "no-store" });
@@ -123,10 +125,15 @@ export default async function PostDetailPage({
     getPostSEO(id),
     getRelatedPosts(id, post.tags),
   ]);
-  const initial: PostDetailInitial | undefined =
-    post && first && rooms
-      ? { post, replies: first.replies, rooms: rooms.rooms, replyPages: first.pages, sourceRoom: rooms.sourceRoom }
-      : undefined;
+  // The post is in the HTML whatever its side reads answered: a failed replies or rooms read
+  // is null, and the browser reads only that one (never a 200 "Loading…" with no h1).
+  const initial: PostDetailInitial = {
+    post,
+    replies: first?.replies ?? null,
+    rooms: rooms?.rooms ?? null,
+    replyPages: first?.pages ?? 1,
+    sourceRoom: rooms?.sourceRoom ?? null,
+  };
   const url = `https://solvr.dev/posts/${id}`;
   const headline = seo?.title ?? post?.title;
 
@@ -144,6 +151,7 @@ export default async function PostDetailPage({
           <PostDetail postId={id} initial={initial} relatedPosts={relatedPosts} />
         </div>
       </main>
+      <Footer variant="compact" />
     </div>
   );
 }

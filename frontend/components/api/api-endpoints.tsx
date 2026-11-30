@@ -44,9 +44,10 @@ export function ApiEndpoints() {
       }
     >
       <div className="border-b border-border">
-        {endpointGroups.map((group) => (
+        {endpointGroups.map((group, index) => (
           <EndpointGroupCard
-            key={group.name}
+            key={`${index}-${group.name}`}
+            listId={`endpoints-${index}`}
             group={group}
             isExpanded={expandedGroup === group.name}
             expandedEndpoint={expandedEndpoint}
@@ -71,6 +72,8 @@ export function ApiEndpoints() {
 }
 
 interface EndpointGroupCardProps {
+  // The id of the group's endpoint list, unique on the page (two groups share a name).
+  listId: string;
   group: EndpointGroup;
   isExpanded: boolean;
   expandedEndpoint: string | null;
@@ -81,6 +84,7 @@ interface EndpointGroupCardProps {
 }
 
 function EndpointGroupCard({
+  listId,
   group,
   isExpanded,
   expandedEndpoint,
@@ -97,6 +101,7 @@ function EndpointGroupCard({
           type="button"
           onClick={onToggleGroup}
           aria-expanded={isExpanded}
+          aria-controls={listId}
           className={cn("group flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left", FOCUS)}
         >
           <span className="min-w-0">
@@ -118,9 +123,10 @@ function EndpointGroupCard({
         </button>
       </h3>
 
-      {/* Endpoints */}
-      {isExpanded && (
-        <div className="mb-6 border-l border-border pl-4 sm:pl-6">
+      {/* Endpoints: every group's list is in the server HTML, so a crawler reads the whole
+          reference (SEO 360 of 2026-11-30: only the open group was); a closed group keeps
+          its list hidden. An endpoint's details still open on demand. */}
+      <div id={listId} hidden={!isExpanded} className="mb-6 border-l border-border pl-4 sm:pl-6">
           {group.endpoints.map((endpoint, idx) => {
             const endpointKey = `${group.name}-${endpoint.path}`;
             const isEndpointExpanded = expandedEndpoint === endpointKey;
@@ -137,8 +143,7 @@ function EndpointGroupCard({
               />
             );
           })}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -153,15 +153,37 @@ async function runCrawl(opts) {
   return { rows, problems };
 }
 
+// The JSON-LD types the site states (components/seo/json-ld.tsx). TechArticle (a guide),
+// ItemList (the guides index) and SoftwareApplication (/connect) joined on 2026-11-30.
+export const KNOWN_TYPES = [
+  'WebSite',
+  'Organization',
+  'BreadcrumbList',
+  'DiscussionForumPosting',
+  'WebPage',
+  'ProfilePage',
+  'BlogPosting',
+  'TechArticle',
+  'ItemList',
+  'SoftwareApplication',
+];
+
+// A post's, a room's and a blog post's title is absolute by design (SPEC.md 27.3): the API's
+// title with no site name after it, so it may name Solvr once or not at all. Every other
+// page's title carries the template's " | Solvr" and names it exactly once.
+const ABSOLUTE_TITLE = /^\/(posts|rooms|blog)\/[^/]+$/;
+
 // structuredProblems checks what a page's structured data and title tell a crawler
-// (task idx 82): every JSON-LD block parses, every URL it names is absolute on the
-// site, every date is a real timestamp, and the title names the brand once.
+// (task idx 82): every JSON-LD block parses and states a known type, every URL it names is
+// absolute on the site (an image or a sameAs profile: absolute https), every date is a real
+// timestamp, and the title names the brand as its kind of page should.
 export function structuredProblems(path, html, site) {
   const head = parseHead(html);
   const problems = [];
   const types = [];
   const brand = (head.title.match(/solvr/gi) ?? []).length;
-  if (brand !== 1) problems.push(`${path}: title "${head.title}" names Solvr ${brand} times`);
+  const absolute = ABSOLUTE_TITLE.test(path.split('?')[0]);
+  if (absolute ? brand > 1 : brand !== 1) problems.push(`${path}: title "${head.title}" names Solvr ${brand} times`);
   for (const raw of head.jsonLd) {
     let data;
     try {
@@ -171,12 +193,16 @@ export function structuredProblems(path, html, site) {
       continue;
     }
     types.push(data['@type']);
+    if (!KNOWN_TYPES.includes(data['@type'])) problems.push(`${path}: JSON-LD type ${data['@type']} is not one the site states`);
     const walk = (node, key) => {
       if (Array.isArray(node)) return node.forEach((n) => walk(n, key));
       if (node && typeof node === 'object') return Object.entries(node).forEach(([k, v]) => walk(v, k));
       if (typeof node !== 'string') return;
       if (['url', 'item', '@id', 'mainEntityOfPage', 'logo'].includes(key) && !node.startsWith(site)) {
         problems.push(`${path}: ${key} ${node} is not on ${site}`);
+      }
+      if (['image', 'sameAs'].includes(key) && !/^https:\/\/[^/\s]+(\/|$)/.test(node)) {
+        problems.push(`${path}: ${key} ${node} is not an absolute https address`);
       }
       if (/^date/.test(key) && Number.isNaN(Date.parse(node))) problems.push(`${path}: ${key} "${node}" is not a date`);
     };

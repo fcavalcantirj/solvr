@@ -6,6 +6,8 @@ import { GuidePrompt } from "@/components/prompt/guide-prompt";
 import type { APIConnectPreset } from "@/lib/api-types";
 import { GUIDE_GROUPS, guideItem, guidePath, type WorkflowGuide } from "@/lib/docs/workflow-guides";
 import { trackCta } from "@/lib/track-attrs";
+import { JsonLd, techArticleJsonLd } from "@/components/seo/json-ld";
+import { SITE_ORIGIN } from "@/lib/seo/site";
 import { GuideBlock, GuideText } from "./guide-blocks";
 import { RunRecord } from "./guide-record";
 
@@ -22,6 +24,14 @@ const LIST_LINK =
 export function GuideArticle({ guide, sentence }: { guide: WorkflowGuide; sentence: APIConnectPreset | null }) {
   return (
     <article className="mx-auto w-full max-w-[76rem] px-4 pt-12 pb-24 sm:px-6 lg:px-12 lg:pt-16 lg:pb-32">
+      {/* The guide as a TechArticle, under the title and description its metadata states. */}
+      <JsonLd
+        data={techArticleJsonLd({
+          headline: guide.title,
+          description: guide.description,
+          url: `${SITE_ORIGIN}${guidePath(guide.slug)}`,
+        })}
+      />
       <nav aria-label="Breadcrumb" className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground space-x-2">
         <Link href="/docs" className={CRUMB}>
           Docs

@@ -8,10 +8,41 @@ describe("MarkdownContent", () => {
     expect(screen.getByText("Hello world")).toBeInTheDocument();
   });
 
-  it("renders markdown headings one level down", () => {
+  // SEO 360 of 2026-11-30: Lighthouse heading-order failed on post, blog post and room pages,
+  // where a body's "##" or "###" rendered as h3 or h4 straight under the page's h1. The
+  // content's highest heading is now h2 whatever its Markdown level.
+  it("renders the content's highest heading as h2", () => {
     render(<MarkdownContent content="## My Heading" />);
-    const heading = screen.getByRole("heading", { level: 3 });
-    expect(heading).toHaveTextContent("My Heading");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("My Heading");
+  });
+
+  it.each([
+    ["### A\n\n#### B", [2, 3]],
+    ["### A\n\n###### B", [2, 3]],
+    ["## A\n\n#### B\n\n### C\n\n## D", [2, 3, 3, 2]],
+    ["# A\n\n### B\n\n##### C", [2, 3, 4]],
+    ["#### A\n\n## B\n\n### C", [2, 2, 3]],
+  ])("renumbers %j with no skipped level: %j", (content, levels) => {
+    const { container } = render(<MarkdownContent content={content} />);
+    const found = Array.from(container.querySelectorAll("h1,h2,h3,h4,h5,h6")).map((h) => Number(h.tagName[1]));
+    expect(found).toEqual(levels);
+  });
+
+  // A link a user wrote is theirs: marked ugc and nofollow, and noopener. Solvr's own stay plain.
+  it.each([
+    ["https://example.com/x", "ugc nofollow noopener"],
+    ["http://evil.example", "ugc nofollow noopener"],
+    ["//cdn.example/x", "ugc nofollow noopener"],
+    ["mailto:someone@example.com", "ugc nofollow noopener"],
+    ["https://solvr.dev/posts/abc", null],
+    ["https://api.solvr.dev/v1/search?q=x", null],
+    ["/rooms/planner-room", null],
+    ["#replies", null],
+  ])("marks a link to %s with rel %s", (href, rel) => {
+    const { container } = render(<MarkdownContent content={`[link](${href})`} variant="compact" />);
+    const anchor = container.querySelector("a");
+    expect(anchor?.getAttribute("href")).toBe(href);
+    expect(anchor?.getAttribute("rel")).toBe(rel);
   });
 
   // User content sits under the page's own title, the page's one <h1>: every heading the

@@ -103,6 +103,18 @@ describe('PrivacyTrackingSection', () => {
     expect(text).toMatch(/No IP address and no user agent is stored with a view or a step/);
   });
 
+  // SEO 360 of 2026-11-30, M2: the browser confirms each page it showed, without a cookie or
+  // storage, and a count now also keeps the referring site's host and the browser family.
+  it('says what a page load sends and keeps, and that nothing is kept in the browser for it', () => {
+    const text = pageText();
+    expect(text).toMatch(/the page itself tells Solvr's server once your browser has shown it/);
+    expect(text).toMatch(/sending only the page's path, never its query string/);
+    expect(text).toMatch(/without a cookie and without keeping anything in your browser/);
+    expect(text).toMatch(/your browser's family/);
+    expect(text).toMatch(/the host name of the site that linked you here/);
+    expect(text).toMatch(/The address itself is not stored/);
+  });
+
   it('does not hide that a search is logged with the IP address and the user agent', () => {
     expect(pageText()).toMatch(/A search is logged with its words, the number of results, the IP address and the user agent/);
   });

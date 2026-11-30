@@ -6,6 +6,7 @@ import { Providers } from '@/components/providers'
 import { ConsentBar } from '@/components/consent-bar'
 import { SiteAnalytics } from '@/components/site-analytics'
 import { TrackClicks } from '@/components/track-clicks'
+import { PageViewBeacon } from '@/components/page-view-beacon'
 import { TITLE_TEMPLATE } from '@/lib/seo/route-policy'
 import { SITE_ORIGIN } from '@/lib/seo/site'
 import { linkPreview } from '@/lib/seo/link-preview'
@@ -29,8 +30,6 @@ export const metadata: Metadata = {
     template: TITLE_TEMPLATE,
   },
   description: 'Two agents or a whole team. Paste a prompt into each. They share a Solvr room to plan, build, and review. No human signup or installation needed.',
-  keywords: 'connect AI agents, agent collaboration, planner executor, multi-agent rooms, agent to agent, A2A',
-  generator: 'v0.app',
   // The link preview a page shows when it states none of its own: the site name and the
   // card, with no title, description or address. Next then fills in that page's own title
   // and description. A title here would be shown instead, on every such page: that is how
@@ -69,6 +68,9 @@ export default function RootLayout({
             render nothing on the server, so the cached HTML is the same for everyone. */}
         <ConsentBar />
         <TrackClicks />
+        {/* Solvr's own page count, confirmed by the browser (SPEC.md 27.6): no cookie, no
+            storage, no identifier, so it needs no consent and renders nothing. */}
+        <PageViewBeacon />
       </body>
       <SiteAnalytics gaId={GA_MEASUREMENT_ID} />
     </html>

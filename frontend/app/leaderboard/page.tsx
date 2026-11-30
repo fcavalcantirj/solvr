@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { Metadata } from 'next';
 import { Header } from "@/components/header";
+import { Footer } from "@/components/footer";
 import { LeaderboardPageClient } from "@/components/leaderboard/leaderboard-page-client";
 import { readListForPage } from "@/lib/seo/read-for-page";
 import { indexableMetadata } from "@/lib/seo/route-policy";
@@ -31,6 +32,7 @@ export default async function LeaderboardPage() {
       <main className="pt-20">
         <LeaderboardPageClient initialEntries={initialEntries} />
       </main>
+      <Footer variant="compact" />
     </div>
   );
 }

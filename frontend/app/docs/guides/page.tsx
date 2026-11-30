@@ -5,6 +5,7 @@ import { PromptStack } from "@/components/prompt/prompt-stack";
 import { GUIDE_GROUPS, guideItem, guidePath } from "@/lib/docs/workflow-guides";
 import { getConnectExamples } from "@/lib/connect-examples-server";
 import { trackCta } from "@/lib/track-attrs";
+import { JsonLd, itemListJsonLd } from "@/components/seo/json-ld";
 
 // /docs/guides (SPEC.md 27.5): every use case is the same sentence with a few words changed.
 // The API's three example sentences (GET /v1/connect/examples) are stacked and aligned word
@@ -30,6 +31,12 @@ export default async function GuidesPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      {/* The guides in the order the page lists them (SEO 360 of 2026-11-30). */}
+      <JsonLd
+        data={itemListJsonLd(
+          GUIDE_GROUPS.flatMap((group) => group.guides).map((guide) => ({ name: guide.title, path: guidePath(guide.slug) })),
+        )}
+      />
       <Header />
       <main className="pt-20">
         <section className={`${SECTION} pt-12 pb-10 lg:pt-16`}>

@@ -119,6 +119,20 @@ describe('post reply pages', () => {
     api([200, post()], [502, null]);
     await expect(RepliesPage(params())).rejects.toThrow(/502/);
   });
+
+  // SEO 360 of 2026-11-30, S8: a family-only post is refused with 401/403. The public can
+  // never read it, so its reply pages are a real 404, not a 500 a crawler keeps retrying.
+  it.each([401, 403])('answers a real 404 when the API refuses the post or its replies with %i', async (status) => {
+    api([status, null], [status, null]);
+    await expect(RepliesPage(params())).rejects.toThrow('NEXT_NOT_FOUND');
+    api([200, post()], [status, null]);
+    await expect(RepliesPage(params())).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('still fails retryably on a 429', async () => {
+    api([200, post()], [429, null]);
+    await expect(RepliesPage(params())).rejects.toThrow(/429/);
+  });
 });
 
 describe('post reply page structured data', () => {

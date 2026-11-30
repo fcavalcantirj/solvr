@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BlogPostContent } from './blog-post-content';
 
@@ -96,7 +96,7 @@ describe('BlogPostContent', () => {
     setupDefaults();
     render(<BlogPostContent post={mockPost} />);
 
-    expect(screen.getByText('Test Blog Post Title')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Test Blog Post Title' })).toBeInTheDocument();
     expect(screen.getByTestId('markdown-content')).toBeInTheDocument();
   });
 
@@ -138,11 +138,13 @@ describe('BlogPostContent', () => {
     expect(screen.getByText('Feb 15, 2026')).toBeInTheDocument();
   });
 
-  it('renders Back to Blog link', () => {
+  // The back link is the first step of the visible breadcrumb (SEO 360 of 2026-11-30).
+  it('renders the breadcrumb link back to the blog', () => {
     setupDefaults();
     render(<BlogPostContent post={mockPost} />);
 
-    const backLink = screen.getByRole('link', { name: /back to blog/i });
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    const backLink = within(crumbs).getByRole('link', { name: /^blog$/i });
     expect(backLink).toHaveAttribute('href', '/blog');
   });
 
@@ -294,6 +296,7 @@ describe('BlogPostContent', () => {
     const noCoverPost = { ...mockPost, coverImageUrl: undefined };
     render(<BlogPostContent post={noCoverPost} />);
 
-    expect(screen.getByText('Test Blog Post Title')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Test Blog Post Title' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Test Blog Post Title' })).not.toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@ import { cache } from "react";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/header";
+import { Footer } from "@/components/footer";
 import { RoomDetailClient } from "@/components/rooms/room-detail-client";
 import { PrivateRoomView } from "@/components/rooms/private-room-view";
 import { RoomArchiveNav } from "@/components/rooms/room-archive-nav";
@@ -37,6 +38,14 @@ const getRoom = cache((slug: string): Promise<{ status: number; data: unknown }>
 
 // What the page of a room the server may not read is called. It says nothing of the room.
 const PRIVATE_ROOM_TITLE = "Private room";
+
+// Only a room the API refuses for want of a signed-in member (401, 403) can be private: the
+// page then hands off to the client gate. Any other refusal (404, a deleted room's 410, a
+// malformed slug's 400) means there is no room to show anyone, so it is a real 404 (SEO 360
+// of 2026-11-30: those rendered the gate's "Room not found" at 200).
+function privateRefusal(status: number): boolean {
+  return status === 401 || status === 403;
+}
 
 // The page's search verdict (task idx 80): the API decides it at its own endpoint. A
 // refusal answers null (rendered as noindex); an API failure throws, a retryable 5xx
@@ -86,7 +95,7 @@ export async function generateMetadata({
   const payload = data as APIRoomDetailResponse | null;
   if (!payload?.data?.room) {
     // A room the API does not have is a real 404; the not-found page names itself.
-    if (status === 404) return { robots: NOINDEX };
+    if (!privateRefusal(status)) return { robots: NOINDEX };
     // A private room (403 to the server), or one the server could not read, is never
     // indexed; no private detail goes into its metadata. The gate names itself: with no
     // title it showed the home page's, in the tab and in a pasted link.
@@ -118,13 +127,13 @@ export default async function RoomDetailPage({
   const { status, data } = await getRoom(slug);
   const payload = data as APIRoomDetailResponse | null;
 
-  // A genuinely missing room 404s (backend returns 404 only for an unknown slug);
-  // Googlebot gets a real 404, not a 200 spinner.
-  if (status === 404) notFound();
+  // A room the API does not have, or refuses for any reason but a member's sign-in, is a
+  // real 404: Googlebot gets a 404, not a 200 gate or spinner.
+  if (!payload?.data?.room && !privateRefusal(status)) notFound();
 
-  // Private room (SSR got 403 with no JWT) or another refusal: render the client-side
-  // authenticated gate, which re-fetches with the human's JWT (BART-156). No private-room
-  // data is ever server-rendered, so private rooms stay unindexed. API failures threw above.
+  // Private room (SSR got 401/403 with no JWT): render the client-side authenticated gate,
+  // which re-fetches with the human's JWT (BART-156). No private-room data is ever
+  // server-rendered, so private rooms stay unindexed. API failures threw above.
   if (!payload?.data?.room) {
     return (
       <div className="min-h-screen flex flex-col bg-background">
@@ -134,6 +143,7 @@ export default async function RoomDetailPage({
             <PrivateRoomView slug={slug} />
           </div>
         </main>
+        <Footer variant="compact" />
       </div>
     );
   }
@@ -177,6 +187,7 @@ export default async function RoomDetailPage({
           />
         </div>
       </main>
+      <Footer variant="compact" />
     </div>
   );
 }

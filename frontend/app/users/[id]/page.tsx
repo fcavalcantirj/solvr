@@ -3,6 +3,7 @@ import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { readForPage } from '@/lib/seo/read-for-page';
 import { Header } from "@/components/header";
+import { Footer } from "@/components/footer";
 import { UserProfileClient } from "@/components/users/user-profile-client";
 import { AuthorPosts } from "@/components/posts/author-posts";
 import { JsonLd, userJsonLd } from "@/components/seo/json-ld";
@@ -78,6 +79,7 @@ export default async function UserProfilePage({
         <UserProfileClient id={id} initialUserData={user} />
         <AuthorPosts name={user.display_name || user.username || 'this user'} posts={posts.data} total={posts.meta.total} />
       </main>
+      <Footer variant="compact" />
     </div>
   );
 }

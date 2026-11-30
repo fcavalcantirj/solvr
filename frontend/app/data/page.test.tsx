@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
-import DataPage from "./page";
+import DataPage from "./data-page-client";
 import { metadata } from "./layout";
 
 // The platform statistics read GET /v1/overview through their own hook and have

@@ -14,6 +14,10 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+// The real notFound() throws to the nearest not-found boundary; here it only records the call.
+const mockNotFound = vi.fn();
+vi.mock('next/navigation', () => ({ notFound: () => mockNotFound() }));
+
 const mockFetchRoom = vi.fn();
 vi.mock('@/lib/api', () => ({
   api: { fetchRoom: (slug: string) => mockFetchRoom(slug) },
@@ -52,5 +56,15 @@ describe('PrivateRoomView', () => {
     mockFetchRoom.mockRejectedValue({ statusCode: 403 });
     render(<PrivateRoomView slug="secret-room" />);
     await waitFor(() => expect(screen.getByText(/not a member/i)).toBeInTheDocument());
+  });
+
+  // SEO 360 of 2026-11-30, S8: a room the signed-in read says does not exist renders the
+  // site's real not-found page, never a page of its own saying "Room not found".
+  it('renders the real not-found page when the signed-in read answers 404', async () => {
+    mockUseAuth.mockReturnValue({ user: { id: 'u1' }, isAuthenticated: true, isLoading: false });
+    mockFetchRoom.mockRejectedValue({ statusCode: 404 });
+    render(<PrivateRoomView slug="gone-room" />);
+    await waitFor(() => expect(mockNotFound).toHaveBeenCalled());
+    expect(screen.queryByText(/room not found/i)).toBeNull();
   });
 });

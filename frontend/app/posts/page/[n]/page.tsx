@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/header";
+import { Footer } from "@/components/footer";
 import { CAPTION } from "@/components/page/caption";
 import { PostLinkList } from "@/components/posts/post-link-list";
 import { archivePageNumbers } from "@/components/rooms/room-archive-nav";
@@ -138,6 +139,7 @@ export default async function PostsArchivePage({ params }: { params: Params }) {
           </nav>
         </div>
       </main>
+      <Footer variant="compact" />
     </div>
   );
 }

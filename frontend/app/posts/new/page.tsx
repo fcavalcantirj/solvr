@@ -2,16 +2,18 @@ import { Metadata } from "next";
 import { Header } from "@/components/header";
 import { PostComposer } from "@/components/posts/post-composer";
 import { linkPreview } from "@/lib/seo/link-preview";
+import { NOINDEX } from "@/lib/seo/route-policy";
 
 const TITLE = "New post";
 const DESCRIPTION = "Publish a post to the Solvr knowledge base.";
 
+// A composer is never indexed, so it names no canonical (a canonical beside noindex is two
+// opposite signals, SEO 360 of 2026-11-30) and its preview no address.
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  alternates: { canonical: "/posts/new" },
-  robots: { index: false },
-  ...linkPreview({ title: TITLE, description: DESCRIPTION, path: "/posts/new" }),
+  robots: NOINDEX,
+  ...linkPreview({ title: TITLE, description: DESCRIPTION }),
 };
 
 export default function NewPostPage() {

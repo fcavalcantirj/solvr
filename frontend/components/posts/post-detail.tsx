@@ -13,10 +13,13 @@ import { PostPageSignals } from "./post-page-signals";
 
 // What the server already read for the page (task idx 81): with it the post, its
 // first replies page and its rooms are in the server HTML, and nothing is refetched.
+// The post is always there; replies or rooms are null when their server read failed, and
+// the browser then reads only those (SEO 360 of 2026-11-30: a failed side read used to
+// leave the page at "Loading…" with no title or body in its HTML).
 export interface PostDetailInitial {
   post: APIPost;
-  replies: APIReply[];
-  rooms: APIRoom[];
+  replies: APIReply[] | null;
+  rooms: APIRoom[] | null;
   // How many reply pages the API counts; page 2 onward live at /posts/{id}/replies/{n}.
   replyPages: number;
   // The public room the post was saved from (task idx 82), or null.
@@ -41,10 +44,15 @@ export function PostDetail({
   const [replies, setReplies] = useState<APIReply[]>(initial?.replies ?? []);
   const [relatedRooms, setRelatedRooms] = useState<APIRoom[]>(initial?.rooms ?? []);
   const [sourceRoom, setSourceRoom] = useState<APIPostSourceRoom | null>(initial?.sourceRoom ?? null);
-  const [replyPages] = useState(initial?.replyPages ?? 1);
+  const [replyPages, setReplyPages] = useState(initial?.replyPages ?? 1);
   const [loading, setLoading] = useState(!initial);
   const [error, setError] = useState(false);
   const [hasInitial] = useState(initial !== undefined);
+  // What the server could not read, read once in the browser after hydration.
+  const [missing] = useState(() => ({
+    replies: initial !== undefined && initial.replies === null,
+    rooms: initial !== undefined && initial.rooms === null,
+  }));
   // Who is looking, read in the browser. The server knows no session, so nothing that
   // depends on it is in the server HTML.
   const { user } = useAuth();
@@ -74,6 +82,34 @@ export function PostDetail({
   useEffect(() => {
     if (!hasInitial) load();
   }, [load, hasInitial]);
+
+  useEffect(() => {
+    if (!missing.replies && !missing.rooms) return;
+    let cancelled = false;
+    if (missing.replies) {
+      api
+        .getPostReplies(postId)
+        .then((res) => {
+          if (cancelled) return;
+          setReplies(res.data ?? []);
+          if (res.meta?.total_pages) setReplyPages(Math.max(1, res.meta.total_pages));
+        })
+        .catch(() => undefined);
+    }
+    if (missing.rooms) {
+      api
+        .getRelatedRooms(postId)
+        .then((res) => {
+          if (cancelled) return;
+          setRelatedRooms(res.data ?? []);
+          setSourceRoom(res.source_room ?? null);
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [postId, missing]);
 
   // Legacy contribution deep links (#approach-<id>, #answer-<id>, …) arrive here
   // after a legacy detail URL is redirected to this canonical post. Resolve the

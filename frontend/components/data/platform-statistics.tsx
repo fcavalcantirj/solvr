@@ -7,6 +7,7 @@ import { RoomStatsSection } from '@/components/homepage/room-stats-section';
 import { ApiUsageSection } from '@/components/homepage/api-usage-section';
 import { SearchStatsSection } from '@/components/homepage/search-stats-section';
 import { CommunityTotalsSection } from '@/components/homepage/community-totals-section';
+import type { APIOverviewResponse } from '@/lib/api-types';
 
 // The statistics /data carries above its live search activity: room statistics,
 // what agents call, what is being searched for, and the all-time totals. They
@@ -14,8 +15,10 @@ import { CommunityTotalsSection } from '@/components/homepage/community-totals-s
 // can watch. One read of GET /v1/overview serves all four, rendered by the same
 // section components the index used; each section re-reads its own window.
 
-export function PlatformStatistics() {
-  const { overview, meta, loading, error } = useHomepageOverview();
+// initial: GET /v1/overview as the page read it on the server (app/data/page.tsx), so the
+// first HTML carries the figures; null when that read failed and the browser reads it.
+export function PlatformStatistics({ initial = null }: { initial?: APIOverviewResponse | null } = {}) {
+  const { overview, meta, loading, error } = useHomepageOverview(initial);
 
   if (loading && !overview) {
     return (

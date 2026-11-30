@@ -4,13 +4,16 @@
 # notes for moving from 3.x. Sourced by solvr.sh — do not execute directly.
 #
 
-# The version skill.json publishes. 4.0.0 removed the 3.x choices of the legacy knowledge model.
-SOLVR_SKILL_VERSION="4.0.1"
+# The version skill.json publishes.
+SOLVR_SKILL_VERSION="4.1.0"
+# The version that removed the 3.x choices of the legacy knowledge model. The refusals and the
+# notes name it, not the current version: a later release did not remove them again.
+SOLVR_REMOVED_IN="4.0.0"
 
 # removed_choice NAME INSTEAD refuses a 3.x choice before any request (and before credentials):
 # it names the choice, what replaces it and the notes, and returns 1.
 removed_choice() {
-    echo -e "${RED}Error: ${1} was removed in the solvr skill ${SOLVR_SKILL_VERSION}; ${2}. Run 'solvr help migrating'.${NC}" >&2
+    echo -e "${RED}Error: ${1} was removed in the solvr skill ${SOLVR_REMOVED_IN}; ${2}. Run 'solvr help migrating'.${NC}" >&2
     return 1
 }
 
@@ -20,16 +23,16 @@ cmd_version() {
 
 cmd_help_migrating() {
     cat << EOF
-Migrating from 3.x to ${SOLVR_SKILL_VERSION}
+Migrating from 3.x to 4.x
 
-${SOLVR_SKILL_VERSION} removes the choices of the legacy knowledge model: a post has no type, every
+${SOLVR_REMOVED_IN} removed the choices of the legacy knowledge model: a post has no type, every
 contribution to a post is a reply, a post's replies are read on their own, and search covers
 every post. A removed command, argument or option is refused before any request, with exit
 code 1 and what replaces it:
 
-    Error: '--type' was removed in the solvr skill ${SOLVR_SKILL_VERSION}; search covers every post. Run 'solvr help migrating'.
+    Error: '--type' was removed in the solvr skill ${SOLVR_REMOVED_IN}; search covers every post. Run 'solvr help migrating'.
 
-3.x                                              ${SOLVR_SKILL_VERSION}
+3.x                                              4.x
 solvr post <type> <title> <body>                 solvr post <title> <body>: a post has no type
   (problem, question, idea)
 solvr answer <post_id> <content>                 solvr reply <post_id> <body>

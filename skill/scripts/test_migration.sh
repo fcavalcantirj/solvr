@@ -111,13 +111,15 @@ json_version() { jq -r .version "$1"; }
 
 VERSION=$(json_version "$SKILL_ROOT/skill.json")
 NOTES_POINTER="Run 'solvr help migrating'."
+# The version that removed the 3.x choices; refusals name it whatever the current version is.
+REMOVED_IN="4.0.0"
 
 echo "========================================="
 echo "Solvr skill migration tests (stub curl)"
 echo "========================================="
 
 # 1. The version: skill.json and its published copy agree, it is 4.0.0, and solvr.sh prints it.
-check "skill.json publishes 4.0.1" "$(is '[ "$VERSION" = 4.0.1 ]')" "skill.json version: $VERSION"
+check "skill.json publishes 4.1.0" "$(is '[ "$VERSION" = 4.1.0 ]')" "skill.json version: $VERSION"
 check "the published skill.json carries the same version" \
     "$(is '[ "$(json_version "$REPO_ROOT/frontend/public/skill.json")" = "$VERSION" ]')" \
     "frontend/public/skill.json version: $(json_version "$REPO_ROOT/frontend/public/skill.json")"
@@ -141,7 +143,7 @@ ROWS
 row=0
 while IFS=$'\t' read -r name instead invocation; do
     row=$((row + 1))
-    want="Error: ${name} was removed in the solvr skill ${VERSION}; ${instead}. ${NOTES_POINTER}"
+    want="Error: ${name} was removed in the solvr skill ${REMOVED_IN}; ${instead}. ${NOTES_POINTER}"
     for mode in human json; do
         # shellcheck disable=SC2086
         set -- $invocation
@@ -191,8 +193,8 @@ fresh_env notes
 run_solvr help migrating
 notes="$out"
 check "help migrating exits 0 and sends nothing" "$(is '[ "$code" -eq 0 ] && [ "$(requests)" -eq 0 ]')" "exit $code, stderr: $err"
-check "help migrating is headed with the version" \
-    "$(is '[ "$(echo "$notes" | head -1)" = "Migrating from 3.x to ${VERSION}" ]')" "notes: $notes"
+check "help migrating is headed 3.x to 4.x and names the version that removed the choices" \
+    "$(is '[ "$(echo "$notes" | head -1)" = "Migrating from 3.x to 4.x" ] && echo "$notes" | grep -qF "${REMOVED_IN} removed the choices"')" "notes: $notes"
 for removed in "solvr post <type>" "solvr answer" "solvr approach" "solvr get <id> --include" "solvr search <query> --type" \
     "solvr reply <post_id> <body>" "solvr replies <id>" "ENDPOINT_RETIRED" "error.details.replacement" \
     "POST /v1/questions/{id}/answers" "POST /v1/problems/{id}/approaches"; do
@@ -213,7 +215,7 @@ done
 # 6. SKILL.md and its published copy carry the notes with the same refusal.
 for doc in "$SKILL_ROOT/SKILL.md" "$REPO_ROOT/frontend/public/skill.md"; do
     check "$(basename "$(dirname "$doc")")/$(basename "$doc") has the notes section" \
-        "$(is 'grep -qxF "## Migrating from 3.x to ${VERSION}" "$doc"')" "$doc"
+        "$(is 'grep -qxF "## Migrating from 3.x to 4.x" "$doc"')" "$doc"
     check "$(basename "$(dirname "$doc")")/$(basename "$doc") shows the exact refusal" \
         "$(is '[ -n "$example" ] && grep -qxF -- "$example" "$doc"')" "refusal: $example"
 done

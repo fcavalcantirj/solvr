@@ -198,7 +198,10 @@ func TestRoomRoutes_ListRooms(t *testing.T) {
 	roomPreCleanup(t, pool)
 
 	_, jwt := createRoomTestUser(t, pool)
-	createTestRoomWithToken(t, ts, jwt)
+	slug, _ := createTestRoomWithToken(t, ts, jwt)
+	// New rooms start unlisted (migration 000145, SPEC.md 27.1): the public list shows a room
+	// only once its owner lists it, so list this one as the owner's PATCH would.
+	listTestRoom(t, pool, slug)
 
 	resp, err := http.Get(ts.URL + "/v1/rooms")
 	require.NoError(t, err)

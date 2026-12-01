@@ -28,14 +28,27 @@ func TestBlogCovers_SaveFindListAndName(t *testing.T) {
 	}
 	a, b, draft := mk("cover-a", models.BlogPostStatusPublished), mk("cover-b", models.BlogPostStatusPublished), mk("cover-draft", models.BlogPostStatusDraft)
 
-	missing, err := covers.ListPublishedWithoutCover(ctx, 0, 10)
+	// Other tests share the database: judge only this test's own posts, on a page large
+	// enough to hold them whatever else is published.
+	mine := func(list []BlogCoverBrief) []BlogCoverBrief {
+		out := []BlogCoverBrief{}
+		for _, brief := range list {
+			if brief.Slug == a.Slug || brief.Slug == b.Slug || brief.Slug == draft.Slug {
+				out = append(out, brief)
+			}
+		}
+		return out
+	}
+	const page = 1000
+
+	missing, err := covers.ListPublishedWithoutCover(ctx, 0, page)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{a.Slug, b.Slug}, slugsOf(missing), "drafts are not listed; %s is", draft.Slug)
+	assert.ElementsMatch(t, []string{a.Slug, b.Slug}, slugsOf(mine(missing)), "drafts are not listed; %s is", draft.Slug)
 
 	// The grace period: a post published less than 24 h ago is not listed yet.
-	grace, err := covers.ListPublishedWithoutCover(ctx, 24*time.Hour, 10)
+	grace, err := covers.ListPublishedWithoutCover(ctx, 24*time.Hour, page)
 	require.NoError(t, err)
-	assert.Empty(t, grace, "both were published just now")
+	assert.Empty(t, mine(grace), "both were published just now")
 
 	img := []byte{0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3}
 	require.NoError(t, covers.Save(ctx, a.ID, &BlogCover{Image: img, ContentType: "image/jpeg", Model: "gpt-image-2", Prompt: "p"}))
@@ -57,19 +70,20 @@ func TestBlogCovers_SaveFindListAndName(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "https://api.solvr.dev/v1/blog/cover-a/cover.jpg", named.CoverImageURL)
 
-	missing, err = covers.ListPublishedWithoutCover(ctx, 0, 10)
+	missing, err = covers.ListPublishedWithoutCover(ctx, 0, page)
 	require.NoError(t, err)
-	assert.Equal(t, []string{b.Slug}, slugsOf(missing))
-	assert.Equal(t, "Post cover-b", missing[0].Title)
-	assert.Equal(t, []string{"esp32"}, missing[0].Tags)
+	own := mine(missing)
+	require.Equal(t, []string{b.Slug}, slugsOf(own))
+	assert.Equal(t, "Post cover-b", own[0].Title)
+	assert.Equal(t, []string{"esp32"}, own[0].Tags)
 
 	// Three failed tries take a post off the job's list; the operator route is not bound by it.
 	for i := 0; i < MaxCoverAttempts; i++ {
 		require.NoError(t, covers.IncrementCoverAttempts(ctx, b.ID))
 	}
-	missing, err = covers.ListPublishedWithoutCover(ctx, 0, 10)
+	missing, err = covers.ListPublishedWithoutCover(ctx, 0, page)
 	require.NoError(t, err)
-	assert.Empty(t, missing)
+	assert.Empty(t, mine(missing))
 
 	// The author removes the cover: the row is gone and the URL that named it is cleared.
 	require.NoError(t, covers.Delete(ctx, a.ID, "https://api.solvr.dev/v1/blog/cover-a/cover.jpg"))

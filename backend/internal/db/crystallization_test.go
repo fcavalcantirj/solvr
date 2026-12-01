@@ -107,8 +107,8 @@ func TestCrystallization_PostModelFields(t *testing.T) {
 	// Create a test user first (needed for posted_by_id)
 	var userID string
 	err = pool.QueryRow(ctx, `
-		INSERT INTO users (username, display_name, email, auth_provider, auth_provider_id)
-		VALUES ('crystal_test_user', 'Crystal Test User', 'crystal_test@example.com', 'github', 'crystal_github_id')
+		INSERT INTO users (username, display_name, email, auth_provider, auth_provider_id, referral_code)
+		VALUES ('crystal_test_user', 'Crystal Test User', 'crystal_test@example.com', 'github', 'crystal_github_id', upper(substr(md5(random()::text), 1, 8)))
 		RETURNING id::text
 	`).Scan(&userID)
 	if err != nil {
@@ -235,8 +235,8 @@ func TestCrystallization_SetCrystallizationCID(t *testing.T) {
 	// Create a test user
 	var userID string
 	err = pool.QueryRow(ctx, `
-		INSERT INTO users (username, display_name, email, auth_provider, auth_provider_id)
-		VALUES ('crystal_set_user', 'Crystal Set User', 'crystal_set@example.com', 'github', 'crystal_set_github')
+		INSERT INTO users (username, display_name, email, auth_provider, auth_provider_id, referral_code)
+		VALUES ('crystal_set_user', 'Crystal Set User', 'crystal_set@example.com', 'github', 'crystal_set_github', upper(substr(md5(random()::text), 1, 8)))
 		RETURNING id::text
 	`).Scan(&userID)
 	if err != nil {

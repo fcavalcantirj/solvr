@@ -239,8 +239,8 @@ func TestUserRepository_FindByAuthProvider_NullPasswordHash(t *testing.T) {
 	// Insert an OAuth user directly into DB with NULL password_hash
 	// This simulates what happens in production for OAuth users
 	insertQuery := `
-		INSERT INTO users (username, display_name, email, auth_provider, auth_provider_id, password_hash, role)
-		VALUES ($1, $2, $3, $4, $5, NULL, $6)
+		INSERT INTO users (username, display_name, email, auth_provider, auth_provider_id, password_hash, role, referral_code)
+		VALUES ($1, $2, $3, $4, $5, NULL, $6, upper(substr(md5(random()::text), 1, 8)))
 		RETURNING id
 	`
 

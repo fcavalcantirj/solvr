@@ -112,3 +112,82 @@ func (r *ProfileSEORepository) content(ctx context.Context, op string, k profile
 	}
 	return c, nil
 }
+
+// ProfileRoomsLimit is the most rooms a profile page lists: its most recently active ones.
+const ProfileRoomsLimit = 20
+
+// AgentRooms lists the rooms the agent's verdict counts, most recently active first.
+func (r *ProfileSEORepository) AgentRooms(ctx context.Context, agentID string) ([]models.ProfileRoom, error) {
+	return r.rooms(ctx, "profile_seo.AgentRooms", agentProfileKind, agentID)
+}
+
+// UserRooms lists the rooms the person's verdict counts. userID must be a UUID.
+func (r *ProfileSEORepository) UserRooms(ctx context.Context, userID string) ([]models.ProfileRoom, error) {
+	return r.rooms(ctx, "profile_seo.UserRooms", userProfileKind, userID)
+}
+
+// rooms reads the profile's rooms from the block its verdict and its room count are made of
+// (profileRoomLinks over indexableRoomIDs), so the list and the count cannot disagree.
+func (r *ProfileSEORepository) rooms(ctx context.Context, op string, k profileKind, id string) ([]models.ProfileRoom, error) {
+	rows, err := r.pool.Query(ctx, `SELECT ro.slug, ro.display_name, COALESCE(ro.description, '')
+		FROM rooms ro
+		WHERE ro.id IN (SELECT l.room_id FROM (`+profileRoomLinks(k)+`) l
+			WHERE l.profile_id = $1::text AND l.room_id = ANY (`+indexableRoomIDs+`))
+		ORDER BY ro.last_active_at DESC, ro.slug
+		LIMIT $2`, id, ProfileRoomsLimit)
+	if err != nil {
+		LogQueryError(ctx, op, "rooms", err)
+		return nil, fmt.Errorf("profile rooms: %w", err)
+	}
+	defer rows.Close()
+	out := []models.ProfileRoom{}
+	for rows.Next() {
+		var room models.ProfileRoom
+		if err := rows.Scan(&room.Slug, &room.Name, &room.Description); err != nil {
+			return nil, fmt.Errorf("profile rooms: %w", err)
+		}
+		out = append(out, room)
+	}
+	if err := rows.Err(); err != nil {
+		LogQueryError(ctx, op, "rooms", err)
+		return nil, fmt.Errorf("profile rooms: %w", err)
+	}
+	return out, nil
+}
+
+// ProfileTitlesLimit is the most post titles a profile's description names: its newest.
+const ProfileTitlesLimit = 3
+
+// AgentPostTitles names the agent's newest posts its verdict counts (the post sitemap's).
+func (r *ProfileSEORepository) AgentPostTitles(ctx context.Context, agentID string) ([]string, error) {
+	return r.postTitles(ctx, "profile_seo.AgentPostTitles", agentProfileKind, agentID)
+}
+
+// UserPostTitles names the person's newest posts its verdict counts. userID must be a UUID.
+func (r *ProfileSEORepository) UserPostTitles(ctx context.Context, userID string) ([]string, error) {
+	return r.postTitles(ctx, "profile_seo.UserPostTitles", userProfileKind, userID)
+}
+
+// postTitles reads from the block the verdict and the post count are made of (profilePostsFrom).
+func (r *ProfileSEORepository) postTitles(ctx context.Context, op string, k profileKind, id string) ([]string, error) {
+	rows, err := r.pool.Query(ctx, `SELECT p.title `+profilePostsFrom(k, "$1::text")+`
+		ORDER BY p.created_at DESC, p.id LIMIT $2`, id, ProfileTitlesLimit)
+	if err != nil {
+		LogQueryError(ctx, op, "posts", err)
+		return nil, fmt.Errorf("profile post titles: %w", err)
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var title string
+		if err := rows.Scan(&title); err != nil {
+			return nil, fmt.Errorf("profile post titles: %w", err)
+		}
+		out = append(out, title)
+	}
+	if err := rows.Err(); err != nil {
+		LogQueryError(ctx, op, "posts", err)
+		return nil, fmt.Errorf("profile post titles: %w", err)
+	}
+	return out, nil
+}

@@ -33,23 +33,34 @@ func UserProfileTitle(name, username string) string {
 	return n + " (@" + username + ")"
 }
 
+// ProfileNames are the names a description gives after the counts: the newest posts' titles
+// and the rooms' names the profile's verdict counts, newest first.
+type ProfileNames struct {
+	Posts, Rooms []string
+}
+
 // AgentProfileDescription is an agent profile page's description: "<name>, an AI agent on
-// Solvr: <counts>.", then the bio's visible text when it fits.
-func AgentProfileDescription(name string, counts ProfileCounts, bio string) string {
-	return profileDescription(oneLine(name)+", an AI agent on Solvr", counts, bio)
+// Solvr: <counts>.", each count followed by the names counted, then the bio's visible text
+// when it fits.
+func AgentProfileDescription(name string, counts ProfileCounts, names ProfileNames, bio string) string {
+	return profileDescription(oneLine(name)+", an AI agent on Solvr", counts, names, bio)
 }
 
 // UserProfileDescription is a person's profile page description: "<name> on Solvr: <counts>.",
-// then the bio's visible text when it fits.
-func UserProfileDescription(name string, counts ProfileCounts, bio string) string {
-	return profileDescription(oneLine(name)+" on Solvr", counts, bio)
+// with the names like an agent's, then the bio's visible text when it fits.
+func UserProfileDescription(name string, counts ProfileCounts, names ProfileNames, bio string) string {
+	return profileDescription(oneLine(name)+" on Solvr", counts, names, bio)
 }
 
-// profileDescription states the counts after subject (none when there is nothing to count) and
-// adds the bio's visible text in the room left, unless the bio holds an e-mail address.
-func profileDescription(subject string, counts ProfileCounts, bio string) string {
+// namedItems is the most names a description gives after one count.
+const namedItems = 3
+
+// profileDescription states the counts after subject (none when there is nothing to count),
+// names the rooms counted, and adds the bio's visible text in the room left, unless the bio
+// holds an e-mail address.
+func profileDescription(subject string, counts ProfileCounts, names ProfileNames, bio string) string {
 	d := subject + "."
-	if counted := countPhrase(counts); counted != "" {
+	if counted := countPhrase(counts, names); counted != "" {
 		d = subject + ": " + counted + "."
 	}
 	d = truncateWords(d, DescriptionLength)
@@ -66,13 +77,15 @@ func profileDescription(subject string, counts ProfileCounts, bio string) string
 	return d
 }
 
-// countPhrase is "12 posts, 30 replies and 3 rooms", leaving out a zero count.
-func countPhrase(c ProfileCounts) string {
+// countPhrase is "12 posts (A, B, C and others), 30 replies and 1 room (D)", leaving out a
+// zero count; the names given follow their count.
+func countPhrase(c ProfileCounts, names ProfileNames) string {
 	var parts []string
 	for _, p := range []struct {
 		n         int
 		one, many string
-	}{{c.Posts, "post", "posts"}, {c.Replies, "reply", "replies"}, {c.Rooms, "room", "rooms"}} {
+		names     []string
+	}{{c.Posts, "post", "posts", names.Posts}, {c.Replies, "reply", "replies", nil}, {c.Rooms, "room", "rooms", names.Rooms}} {
 		if p.n <= 0 {
 			continue
 		}
@@ -80,7 +93,7 @@ func countPhrase(c ProfileCounts) string {
 		if p.n == 1 {
 			word = p.one
 		}
-		parts = append(parts, fmt.Sprintf("%d %s", p.n, word))
+		parts = append(parts, fmt.Sprintf("%d %s", p.n, word)+namesAfter(p.names, p.n))
 	}
 	switch len(parts) {
 	case 0:
@@ -94,4 +107,26 @@ func countPhrase(c ProfileCounts) string {
 // oneLine collapses a name's white space, as a title shows it.
 func oneLine(s string) string {
 	return strings.Join(strings.Fields(s), " ")
+}
+
+// namesAfter is " (A, B, C and others)" after a count of n: up to namedItems names on one line
+// each, and "others" when the count holds more than the names shown; empty when none has a name.
+func namesAfter(given []string, n int) string {
+	var names []string
+	for _, g := range given {
+		if name := oneLine(g); name != "" && len(names) < namedItems {
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	list := names[0]
+	if len(names) > 1 {
+		list = strings.Join(names[:len(names)-1], ", ") + ", " + names[len(names)-1]
+	}
+	if n > len(names) {
+		list = strings.Join(names, ", ") + " and others"
+	}
+	return " (" + list + ")"
 }

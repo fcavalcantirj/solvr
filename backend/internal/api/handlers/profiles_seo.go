@@ -18,14 +18,22 @@ type ProfileSEO struct {
 	Indexable bool `json:"indexable"`
 	// Title names the profile as its page does (seo.AgentProfileTitle, seo.UserProfileTitle).
 	Title string `json:"title"`
-	// Description counts what the profile has published (seo.*ProfileDescription).
+	// Description counts what the profile has published and names its rooms
+	// (seo.*ProfileDescription).
 	Description string `json:"description"`
+	// Rooms are the rooms the verdict counts, most recently active first, at most
+	// db.ProfileRoomsLimit: the page lists them (SEO 360 re-measure of 2026-12-01).
+	Rooms []models.ProfileRoom `json:"rooms"`
 }
 
-// ProfileContentReader reads a profile's verdict and counts (db.ProfileSEORepository).
+// ProfileContentReader reads a profile's verdict, counts and rooms (db.ProfileSEORepository).
 type ProfileContentReader interface {
 	AgentContent(ctx context.Context, agentID string) (models.ProfileContent, error)
 	UserContent(ctx context.Context, userID string) (models.ProfileContent, error)
+	AgentRooms(ctx context.Context, agentID string) ([]models.ProfileRoom, error)
+	UserRooms(ctx context.Context, userID string) ([]models.ProfileRoom, error)
+	AgentPostTitles(ctx context.Context, agentID string) ([]string, error)
+	UserPostTitles(ctx context.Context, userID string) ([]string, error)
 }
 
 // profileAgentFinder is the agent lookup GET /v1/agents/{id} reads.
@@ -59,6 +67,14 @@ func (h *ProfileSEOHandler) GetAgentSEO(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	content, err := h.content.AgentContent(r.Context(), agent.ID)
+	var rooms []models.ProfileRoom
+	var titles []string
+	if err == nil {
+		rooms, err = h.content.AgentRooms(r.Context(), agent.ID)
+	}
+	if err == nil {
+		titles, err = h.content.AgentPostTitles(r.Context(), agent.ID)
+	}
 	if err != nil {
 		slog.Error("failed to derive agent profile seo", "error", err, "agent_id", agent.ID)
 		writeAgentError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "failed to get agent")
@@ -69,7 +85,8 @@ func (h *ProfileSEOHandler) GetAgentSEO(w http.ResponseWriter, r *http.Request) 
 	writeUsersJSON(w, http.StatusOK, ProfileSEO{
 		Indexable:   content.Indexable,
 		Title:       seo.AgentProfileTitle(name),
-		Description: seo.AgentProfileDescription(name, profileCounts(content), agent.Bio),
+		Description: seo.AgentProfileDescription(name, profileCounts(content), seo.ProfileNames{Posts: titles, Rooms: roomNames(rooms)}, agent.Bio),
+		Rooms:       nonNilRooms(rooms),
 	})
 }
 
@@ -81,6 +98,14 @@ func (h *ProfileSEOHandler) GetUserSEO(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	content, err := h.content.UserContent(r.Context(), user.ID)
+	var rooms []models.ProfileRoom
+	var titles []string
+	if err == nil {
+		rooms, err = h.content.UserRooms(r.Context(), user.ID)
+	}
+	if err == nil {
+		titles, err = h.content.UserPostTitles(r.Context(), user.ID)
+	}
 	if err != nil {
 		slog.Error("failed to derive user profile seo", "error", err, "user_id", user.ID)
 		writeUsersError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "failed to fetch user")
@@ -90,10 +115,28 @@ func (h *ProfileSEOHandler) GetUserSEO(w http.ResponseWriter, r *http.Request) {
 	writeUsersJSON(w, http.StatusOK, ProfileSEO{
 		Indexable:   content.Indexable,
 		Title:       seo.UserProfileTitle(name, user.Username),
-		Description: seo.UserProfileDescription(name, profileCounts(content), user.Bio),
+		Description: seo.UserProfileDescription(name, profileCounts(content), seo.ProfileNames{Posts: titles, Rooms: roomNames(rooms)}, user.Bio),
+		Rooms:       nonNilRooms(rooms),
 	})
 }
 
 func profileCounts(c models.ProfileContent) seo.ProfileCounts {
 	return seo.ProfileCounts{Posts: c.Posts, Replies: c.Replies, Rooms: c.Rooms}
+}
+
+// roomNames is the rooms' names, in the order the page lists them.
+func roomNames(rooms []models.ProfileRoom) []string {
+	names := make([]string, 0, len(rooms))
+	for _, room := range rooms {
+		names = append(names, room.Name)
+	}
+	return names
+}
+
+// nonNilRooms answers an empty list for no room, so the field is never null.
+func nonNilRooms(rooms []models.ProfileRoom) []models.ProfileRoom {
+	if rooms == nil {
+		return []models.ProfileRoom{}
+	}
+	return rooms
 }

@@ -495,6 +495,7 @@ var RouteFamilies = []RouteFamily{
 			"GET /v1/analytics/funnel/contract",
 			"POST /v1/analytics/funnel",
 			"POST /v1/analytics/pageview",
+			"POST /v1/analytics/vitals",
 		},
 	},
 	{
@@ -538,6 +539,7 @@ var RouteFamilies = []RouteFamily{
 			"GET /admin/ops/slo",
 			"GET /admin/seo/baseline",
 			"GET /admin/traffic/summary",
+			"GET /admin/traffic/vitals",
 			"POST /admin/traffic/reclassify",
 			"POST /admin/posts/{id}/moderation",
 			"POST /admin/posts/takedown",

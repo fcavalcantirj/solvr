@@ -247,6 +247,8 @@ var writeProbeSteps = []func(s *writeProbeState) []writeProbeCall{
 				j(map[string]any{"flow_id": "route-probe-flow", "event": "starter_prompt_copied"})),
 			call("POST /v1/analytics/pageview", "anonymous", "/v1/analytics/pageview",
 				j(map[string]any{"path": "/rooms/route-probe", "user_agent": "route-probe", "request_mode": "navigate"})),
+			call("POST /v1/analytics/vitals", "anonymous", "/v1/analytics/vitals",
+				j(map[string]any{"path": "/rooms/route-probe", "metric": "LCP", "value": 1800, "user_agent": "route-probe"})),
 			// RFC 8058's one-click unsubscribe, with the probe user's own signed link.
 			{route: "POST /v1/email/unsubscribe", caller: "anonymous",
 				path: "/v1/email/unsubscribe?email=" + url.QueryEscape(s.userEmail) +

@@ -20,6 +20,9 @@ type RoomSEO struct {
 	// Title is the room's name (a slug read as words, seo.RoomName), then its stated
 	// purpose, in at most seo.TitleLength characters (seo.RoomTitle).
 	Title string `json:"title"`
+	// Name is the room's name alone (seo.RoomName), what its transcript pages are called before
+	// their range.
+	Name string `json:"name"`
 	// Description is the room's stated purpose (seo.RoomDescription).
 	Description string `json:"description"`
 }
@@ -64,6 +67,7 @@ func (h *RoomHandler) GetRoomSEO(w http.ResponseWriter, r *http.Request) {
 	roomWriteJSON(w, http.StatusOK, map[string]RoomSEO{"data": {
 		Indexable:   indexable,
 		Title:       seo.RoomTitle(room.DisplayName, room.Slug, room.Description, task),
+		Name:        seo.RoomName(room.DisplayName, room.Slug),
 		Description: seo.RoomDescription(room.DisplayName, room.Slug, room.Description, task, room.MessageCount),
 	}})
 }

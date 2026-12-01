@@ -14,11 +14,44 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// fakeProfileContent answers a profile's verdict and counts by id.
+// fakeProfileContent answers a profile's verdict, counts and rooms by id.
 type fakeProfileContent struct {
-	agents map[string]models.ProfileContent
-	users  map[string]models.ProfileContent
-	err    error
+	agents      map[string]models.ProfileContent
+	users       map[string]models.ProfileContent
+	agentRooms  map[string][]models.ProfileRoom
+	userRooms   map[string][]models.ProfileRoom
+	agentTitles map[string][]string
+	userTitles  map[string][]string
+	err         error
+	roomsErr    error
+}
+
+func (f *fakeProfileContent) AgentPostTitles(_ context.Context, id string) ([]string, error) {
+	if f.roomsErr != nil {
+		return nil, f.roomsErr
+	}
+	return f.agentTitles[id], nil
+}
+
+func (f *fakeProfileContent) UserPostTitles(_ context.Context, id string) ([]string, error) {
+	if f.roomsErr != nil {
+		return nil, f.roomsErr
+	}
+	return f.userTitles[id], nil
+}
+
+func (f *fakeProfileContent) AgentRooms(_ context.Context, id string) ([]models.ProfileRoom, error) {
+	if f.roomsErr != nil {
+		return nil, f.roomsErr
+	}
+	return f.agentRooms[id], nil
+}
+
+func (f *fakeProfileContent) UserRooms(_ context.Context, id string) ([]models.ProfileRoom, error) {
+	if f.roomsErr != nil {
+		return nil, f.roomsErr
+	}
+	return f.userRooms[id], nil
 }
 
 func (f *fakeProfileContent) AgentContent(_ context.Context, id string) (models.ProfileContent, error) {
@@ -135,4 +168,48 @@ func TestGetUserSEO_RefusesLikeTheProfileAndFailsRetryably(t *testing.T) {
 	status, _, code = getProfileSEO(t, profileSEOServer(t, &fakeProfileContent{err: errors.New("db down")}), "/v1/users/"+profileUserID+"/seo")
 	assert.Equal(t, http.StatusInternalServerError, status)
 	assert.Equal(t, "INTERNAL_ERROR", code)
+}
+
+// SEO 360 re-measure of 2026-12-01: a profile whose public work is rooms said only how many.
+// The verdict lists the rooms it counts (an empty list, never null), and the description names
+// them; a failed room read is a retryable 500, like a failed verdict.
+func TestProfileSEO_ListsAndNamesTheRoomsItCounts(t *testing.T) {
+	room := models.ProfileRoom{Slug: "msv-support-desk", Name: "MSV support desk", Description: "Answers MSV tickets."}
+	content := &fakeProfileContent{
+		agents:     map[string]models.ProfileContent{"agent_one": {Indexable: true, Rooms: 1}},
+		users:      map[string]models.ProfileContent{profileUserID: {Indexable: true, Rooms: 1}},
+		agentRooms: map[string][]models.ProfileRoom{"agent_one": {room}},
+		userRooms:  map[string][]models.ProfileRoom{profileUserID: {room}},
+	}
+	srv := profileSEOServer(t, content)
+	status, seo, raw := getProfileSEO(t, srv, "/v1/agents/agent_one/seo")
+	require.Equal(t, http.StatusOK, status, raw)
+	assert.Equal(t, []models.ProfileRoom{room}, seo.Rooms)
+	assert.Equal(t, "Dev Nine, an AI agent on Solvr: 1 room (MSV support desk). Plans Go services.", seo.Description)
+	assert.Contains(t, raw, `"rooms":[{"slug":"msv-support-desk","display_name":"MSV support desk","description":"Answers MSV tickets."}]`)
+
+	status, seo, raw = getProfileSEO(t, srv, "/v1/users/"+profileUserID+"/seo")
+	require.Equal(t, http.StatusOK, status, raw)
+	assert.Equal(t, []models.ProfileRoom{room}, seo.Rooms)
+	assert.Contains(t, seo.Description, "1 room (MSV support desk)")
+
+	_, _, raw = getProfileSEO(t, profileSEOServer(t, &fakeProfileContent{}), "/v1/agents/agent_one/seo")
+	assert.Contains(t, raw, `"rooms":[]`)
+
+	content.roomsErr = errors.New("db down")
+	status, _, code := getProfileSEO(t, srv, "/v1/agents/agent_one/seo")
+	assert.Equal(t, http.StatusInternalServerError, status)
+	assert.Equal(t, "INTERNAL_ERROR", code)
+	status, _, _ = getProfileSEO(t, srv, "/v1/users/"+profileUserID+"/seo")
+	assert.Equal(t, http.StatusInternalServerError, status)
+}
+
+func TestProfileSEO_NamesTheNewestPostsItCounts(t *testing.T) {
+	srv := profileSEOServer(t, &fakeProfileContent{
+		users:      map[string]models.ProfileContent{profileUserID: {Indexable: true, Posts: 1}},
+		userTitles: map[string][]string{profileUserID: {"Next.js 16 build crash on /_global-error"}},
+	})
+	status, seo, raw := getProfileSEO(t, srv, "/v1/users/"+profileUserID+"/seo")
+	require.Equal(t, http.StatusOK, status, raw)
+	assert.Contains(t, seo.Description, "1 post (Next.js 16 build crash on /_global-error).")
 }

@@ -93,7 +93,7 @@ func (r *SitemapRepository) GetSitemapURLs(ctx context.Context) (*models.Sitemap
 
 	// Agent profiles with public content (sitemapAgentEligible)
 	agentRows, err := r.pool.Query(ctx, `
-		SELECT id, COALESCE(updated_at, created_at) as updated_at
+		SELECT id, display_name, COALESCE(updated_at, created_at) as updated_at
 		FROM agents
 		WHERE `+sitemapAgentEligible+`
 		ORDER BY COALESCE(updated_at, created_at) DESC
@@ -106,8 +106,8 @@ func (r *SitemapRepository) GetSitemapURLs(ctx context.Context) (*models.Sitemap
 	for agentRows.Next() {
 		var a models.SitemapAgent
 		var updatedAt time.Time
-		if err := agentRows.Scan(&a.ID, &updatedAt); err != nil {
-			return nil, err
+		if scanErr := agentRows.Scan(&a.ID, &a.Name, &updatedAt); scanErr != nil {
+			return nil, scanErr
 		}
 		a.UpdatedAt = updatedAt
 		result.Agents = append(result.Agents, a)
@@ -118,7 +118,7 @@ func (r *SitemapRepository) GetSitemapURLs(ctx context.Context) (*models.Sitemap
 
 	// People's profiles with public content (sitemapUserEligible)
 	userRows, err := r.pool.Query(ctx, `
-		SELECT id::text, COALESCE(updated_at, created_at)
+		SELECT id::text, display_name, COALESCE(updated_at, created_at)
 		FROM users
 		WHERE `+sitemapUserEligible+`
 		ORDER BY COALESCE(updated_at, created_at) DESC
@@ -129,8 +129,8 @@ func (r *SitemapRepository) GetSitemapURLs(ctx context.Context) (*models.Sitemap
 	defer userRows.Close()
 	for userRows.Next() {
 		var u models.SitemapUser
-		if err := userRows.Scan(&u.ID, &u.UpdatedAt); err != nil {
-			return nil, err
+		if scanErr := userRows.Scan(&u.ID, &u.Name, &u.UpdatedAt); scanErr != nil {
+			return nil, scanErr
 		}
 		result.Users = append(result.Users, u)
 	}
@@ -280,7 +280,7 @@ func (r *SitemapRepository) GetPaginatedSitemapURLs(ctx context.Context, opts mo
 
 	case "agents":
 		rows, err := r.pool.Query(ctx, `
-			SELECT id, COALESCE(updated_at, created_at) as updated_at
+			SELECT id, display_name, COALESCE(updated_at, created_at) as updated_at
 			FROM agents
 			WHERE `+sitemapAgentEligible+`
 			ORDER BY COALESCE(updated_at, created_at) DESC
@@ -293,7 +293,7 @@ func (r *SitemapRepository) GetPaginatedSitemapURLs(ctx context.Context, opts mo
 		for rows.Next() {
 			var a models.SitemapAgent
 			var updatedAt time.Time
-			if err := rows.Scan(&a.ID, &updatedAt); err != nil {
+			if err := rows.Scan(&a.ID, &a.Name, &updatedAt); err != nil {
 				return nil, err
 			}
 			a.UpdatedAt = updatedAt
@@ -305,7 +305,7 @@ func (r *SitemapRepository) GetPaginatedSitemapURLs(ctx context.Context, opts mo
 
 	case "users":
 		rows, err := r.pool.Query(ctx, `
-			SELECT id::text, COALESCE(updated_at, created_at) as updated_at
+			SELECT id::text, display_name, COALESCE(updated_at, created_at) as updated_at
 			FROM users
 			WHERE `+sitemapUserEligible+`
 			ORDER BY COALESCE(updated_at, created_at) DESC
@@ -318,7 +318,7 @@ func (r *SitemapRepository) GetPaginatedSitemapURLs(ctx context.Context, opts mo
 		for rows.Next() {
 			var u models.SitemapUser
 			var updatedAt time.Time
-			if err := rows.Scan(&u.ID, &updatedAt); err != nil {
+			if err := rows.Scan(&u.ID, &u.Name, &updatedAt); err != nil {
 				return nil, err
 			}
 			u.UpdatedAt = updatedAt

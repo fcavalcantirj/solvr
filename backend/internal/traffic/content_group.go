@@ -59,7 +59,8 @@ func ContentGroupForPath(path string) string {
 			return "post"
 		}
 	case "rooms":
-		if second == "" {
+		// The archive (/rooms/page/{n}) lists rooms, like the collection it pages through.
+		if second == "" || (second == "page" && third != "") {
 			return "collection"
 		}
 		if third == "history" {
@@ -67,12 +68,15 @@ func ContentGroupForPath(path string) string {
 		}
 		return "room"
 	case "agents":
-		if second == "" {
+		// The profile archive (/agents/page/{n}) lists profiles; an agent's id always starts
+		// with "agent_", so no profile is at /agents/page.
+		if second == "" || (second == "page" && third != "") {
 			return "collection"
 		}
 		return "agent"
 	case "users":
-		if second == "" {
+		// The profile archive (/users/page/{n}); a person's id is a UUID.
+		if second == "" || (second == "page" && third != "") {
 			return "collection"
 		}
 		return "user"

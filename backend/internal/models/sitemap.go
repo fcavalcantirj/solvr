@@ -11,13 +11,17 @@ type SitemapPost struct {
 
 // SitemapAgent represents an agent URL for the sitemap.
 type SitemapAgent struct {
-	ID        string    `json:"id"`
+	ID string `json:"id"`
+	// Name is the agent's display name: the text of its link in the profile archive.
+	Name      string    `json:"name"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // SitemapUser represents a user URL for the sitemap.
 type SitemapUser struct {
-	ID        string    `json:"id"`
+	ID string `json:"id"`
+	// Name is the person's display name: the text of its link in the profile archive.
+	Name      string    `json:"name"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 

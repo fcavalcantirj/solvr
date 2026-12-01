@@ -29,18 +29,24 @@ function hostOf(address: string): string | undefined {
   }
 }
 
-// sendPageView hands the report to the browser, which sends it even while the page unloads:
-// sendBeacon (a plain-text body, so no preflight), else a keepalive fetch without cookies.
-// Nothing is awaited and nothing can throw out of it.
+// sendPageView hands the report to the browser (sendToSite).
 export function sendPageView(body: PageViewBody): void {
+  sendToSite(PAGE_VIEW_ROUTE, body);
+}
+
+// sendToSite hands a report for one of the site's own routes to the browser, which sends it even
+// while the page unloads: sendBeacon (a plain-text body, so no preflight), else a keepalive
+// fetch without cookies. Nothing is awaited and nothing can throw out of it. The web vitals
+// beacon shares it.
+export function sendToSite(route: string, body: object): void {
   const payload = JSON.stringify(body);
   try {
-    if (typeof navigator.sendBeacon === "function" && navigator.sendBeacon(PAGE_VIEW_ROUTE, payload)) return;
+    if (typeof navigator.sendBeacon === "function" && navigator.sendBeacon(route, payload)) return;
   } catch {
     // fall through to fetch
   }
   try {
-    void fetch(PAGE_VIEW_ROUTE, {
+    void fetch(route, {
       method: "POST",
       body: payload,
       keepalive: true,

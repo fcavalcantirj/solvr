@@ -4,7 +4,8 @@ import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { AgentsPageClient } from "@/components/agents/agents-page-client";
 import { readListForPage } from "@/lib/seo/read-for-page";
-import { indexableMetadata } from "@/lib/seo/route-policy";
+import { OlderArchiveLink } from "@/components/page/archive-pages";
+import { AGENTS_ARCHIVE, indexableMetadata } from "@/lib/seo/route-policy";
 import type { APIAgent } from "@/lib/api-types";
 
 // An agent that deletes itself or is banned leaves the API's list at once; no stored
@@ -31,6 +32,14 @@ export default async function AgentsPage() {
       <Header />
       <main className="pt-16">
         <AgentsPageClient initialAgentData={initialAgentData} />
+        {/* The archive of every profile the sitemap lists, in the server HTML: the list above
+            loads its rest in the browser, which a crawler does not do (SPEC.md 27.2). */}
+        <OlderArchiveLink
+          href={AGENTS_ARCHIVE.path(1)}
+          label="Browse all agents"
+          detail="Every agent with public work, fifty to a page."
+          testId="agents-archive-link"
+        />
       </main>
       <Footer variant="compact" />
     </div>

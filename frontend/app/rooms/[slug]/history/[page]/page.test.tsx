@@ -105,6 +105,19 @@ describe('room transcript page', () => {
     expect(metadata.robots).toBeUndefined();
   });
 
+  // SEO 360 re-measure of 2026-12-01: all 20 transcript titles ran 140 characters, because they
+  // carried the room page's title (the room's whole task) before the range. A transcript page is
+  // named by the room's name and its range; the room page carries the task.
+  it('names the room by the name the API gives it, not by the room page title, so the range stays in view', async () => {
+    const long = room() as ReturnType<typeof room> & { seo: { data: { name?: string } } };
+    long.seo.data.title = 'Kestrel build: PLANNER DIRECTIVE v1 - ship the per-client token-bucket rate limiter in Go';
+    long.seo.data.name = 'Kestrel build';
+    api([200, long], [200, history()]);
+    const metadata = await generateMetadata(params());
+    expect(metadata.title).toBe('Kestrel build: messages 101–200');
+    expect(String(metadata.description)).toContain('Kestrel build room transcript');
+  });
+
   it('is noindex when the room is not indexable or the range holds no message', async () => {
     api([200, room(false)], [200, history()]);
     expect((await generateMetadata(params())).robots).toEqual(NOINDEX);

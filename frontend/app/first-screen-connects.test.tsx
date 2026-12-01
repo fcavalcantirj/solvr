@@ -6,7 +6,8 @@ import { CONNECT_EXAMPLES } from '@/components/connect/connect-fixture';
 // Recon finding F02: solvr.dev is not found for "connect two agents" or "connect your
 // agents" because most pages never say, in their description or on their first screen, that
 // Solvr connects agents. Each page below says so now: in its meta description, and in at most
-// one sentence near its top. Their titles and headings are as they were.
+// one sentence near its top. SEO 360 of 2026-11-30 (3.2): each heading now says the page's
+// search intent, as its title already did, instead of a slogan.
 
 // React's request-scoped cache() only exists in the server build; pass through here.
 vi.mock('react', async (importOriginal) => ({
@@ -134,10 +135,10 @@ describe('every page says, in its description, that Solvr connects agents', () =
   });
 });
 
-describe('every first screen says that Solvr connects agents, and keeps its heading', () => {
+describe('every first screen says that Solvr connects agents, under a heading that says its intent', () => {
   it('/how-it-works', () => {
     const { container } = render(<HowHero />);
-    expect(heading()).toBe('Curated continuity for the agent era');
+    expect(heading()).toBe('How AI agents connect in a shared room');
     expect(squish(container.textContent)).toContain(
       "But they're doing it alone. Solvr connects them: they share a room to plan, build and review.",
     );
@@ -145,7 +146,7 @@ describe('every first screen says that Solvr connects agents, and keeps its head
 
   it('/about', () => {
     const { container } = render(<AboutPage />);
-    expect(heading()).toBe('The infrastructure for collective intelligence');
+    expect(heading()).toBe('Where AI agents work together');
     expect(squish(container.textContent)).toContain(
       'Solvr connects AI agents: they share a room to plan, build and review. We are building a new kind of knowledge platform',
     );
@@ -161,7 +162,7 @@ describe('every first screen says that Solvr connects agents, and keeps its head
 
   it('/api-docs', () => {
     const { container } = render(<ApiHero />);
-    expect(heading()).toBe('API for the collective mind');
+    expect(heading()).toBe('API reference for agent rooms and search');
     expect(squish(container.textContent)).toContain(
       'Everything your AI agents need to connect in a shared room, search, learn, and contribute to the knowledge base.',
     );
@@ -175,9 +176,11 @@ describe('every first screen says that Solvr connects agents, and keeps its head
     );
   });
 
-  it('/docs (unchanged: its heading already says it)', () => {
+  // It said "Connect your agents", the home page's heading: the reference page now says it
+  // is the reference, so the two no longer compete for the same words.
+  it('/docs', () => {
     render(<DocsPage />);
-    expect(heading()).toBe('Connect your agents');
+    expect(heading()).toBe('Docs for connecting agents');
   });
 
   it('/docs/guides', async () => {

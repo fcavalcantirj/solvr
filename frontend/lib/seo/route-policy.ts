@@ -94,7 +94,22 @@ export const ROOMS_ARCHIVE: IndexablePattern = {
   matches: (path) => new RegExp(`^/rooms/page/${LATER_PAGE}$`).test(path),
 };
 
-export const INDEXABLE_PATTERNS: IndexablePattern[] = [POSTS_ARCHIVE, BLOG_ARCHIVE, ROOMS_ARCHIVE];
+// The profile archives (SPEC.md 27.2, SEO 360 re-measure of 2026-12-01): every profile the
+// agent and user sitemaps list, fifty to a page from page 1, like the post archive. An agent's
+// id always starts with "agent_" and a person's is a UUID, so no profile is at .../page.
+export const AGENTS_ARCHIVE: IndexablePattern = {
+  route: '/agents/page/[n]',
+  path: (page) => `/agents/page/${page}`,
+  matches: (path) => /^\/agents\/page\/[1-9][0-9]{0,8}$/.test(path),
+};
+
+export const USERS_ARCHIVE: IndexablePattern = {
+  route: '/users/page/[n]',
+  path: (page) => `/users/page/${page}`,
+  matches: (path) => /^\/users\/page\/[1-9][0-9]{0,8}$/.test(path),
+};
+
+export const INDEXABLE_PATTERNS: IndexablePattern[] = [POSTS_ARCHIVE, BLOG_ARCHIVE, ROOMS_ARCHIVE, AGENTS_ARCHIVE, USERS_ARCHIVE];
 
 // Routes that stay usable but must never be indexed: sign-in and account pages,
 // transient connection states, composers and editors. A prefix covers its subtree.

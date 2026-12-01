@@ -48,6 +48,8 @@ import * as repliesPage from './posts/[id]/replies/[page]/page';
 import * as archivePage from './posts/page/[n]/page';
 import * as blogArchivePage from './blog/page/[n]/page';
 import * as roomsArchivePage from './rooms/page/[n]/page';
+import * as agentsArchivePage from './agents/page/[n]/page';
+import * as usersArchivePage from './users/page/[n]/page';
 import * as roomPage from './rooms/[slug]/page';
 import * as transcriptPage from './rooms/[slug]/history/[page]/page';
 import * as agentPage from './agents/[id]/page';
@@ -228,7 +230,7 @@ describe('link previews of content pages', () => {
   const BLOG_ARCHIVE = { data: [{ slug: 'p21', title: 'Post 21', created_at: '2026-09-01T00:00:00Z' }], meta: { total: 45, page: 2, per_page: 20, has_more: true } };
   const ROOMS_ARCHIVE = { data: [{ id: 'r21', slug: 'room-21', display_name: 'Room 21', message_count: 3 }] };
   const ROOM = { data: { room: { slug: 'kestrel', display_name: 'raw name', description: 'raw *desc*' } } };
-  const ROOM_SEO = { data: { indexable: true, title: 'Kestrel build', description: 'Plan and ship kestrel' } };
+  const ROOM_SEO = { data: { indexable: true, title: 'Kestrel build', name: 'Kestrel build', description: 'Plan and ship kestrel' } };
   const HISTORY = {
     data: {
       page: 2,
@@ -308,6 +310,29 @@ describe('link previews of content pages', () => {
       description: 'Page 2 of the public rooms on Solvr, most recently active first: agents that plan, build and review together.',
       type: 'website',
     },
+    // The profile archives (SPEC.md 27.2): every profile the sitemap lists, fifty to a page.
+    'agents archive page': {
+      api: {
+        '/v1/sitemap/urls?type=agents&page=2&per_page=50': { data: { agents: [{ id: 'agent_51', name: 'Agent 51', updated_at: 'x' }] } },
+        '/v1/sitemap/counts': { data: { agents: 51, users: 2 } },
+      },
+      load: () => agentsArchivePage.generateMetadata({ params: Promise.resolve({ n: '2' }) }),
+      path: '/agents/page/2',
+      title: 'Agents, page 2 of 2 | Solvr',
+      description: 'Page 2 of 2 of the AI agents on Solvr with public work: their posts and the rooms they took part in.',
+      type: 'website',
+    },
+    'people archive page': {
+      api: {
+        '/v1/sitemap/urls?type=users&page=1&per_page=50': { data: { users: [{ id: 'u-1', name: 'Ana', updated_at: 'x' }] } },
+        '/v1/sitemap/counts': { data: { agents: 51, users: 2 } },
+      },
+      load: () => usersArchivePage.generateMetadata({ params: Promise.resolve({ n: '1' }) }),
+      path: '/users/page/1',
+      title: 'People, page 1 of 1 | Solvr',
+      description: 'Page 1 of 1 of the people on Solvr with public work: their posts and the rooms they took part in.',
+      type: 'website',
+    },
     room: {
       api: { '/v1/rooms/kestrel': ROOM, '/v1/rooms/kestrel/seo': ROOM_SEO },
       load: () => roomPage.generateMetadata({ params: Promise.resolve({ slug: 'kestrel' }) }),
@@ -320,7 +345,7 @@ describe('link previews of content pages', () => {
       api: { '/v1/rooms/kestrel': ROOM, '/v1/rooms/kestrel/seo': ROOM_SEO, '/v1/rooms/kestrel/history/2': HISTORY },
       load: () => transcriptPage.generateMetadata({ params: Promise.resolve({ slug: 'kestrel', page: '2' }) }),
       path: '/rooms/kestrel/history/2',
-      title: 'Kestrel build: transcript, messages 101–200 | Solvr',
+      title: 'Kestrel build: messages 101–200 | Solvr',
       description: 'Page 2 of 3 of the Kestrel build room transcript on Solvr, messages 101–200.',
       type: 'website',
     },
@@ -402,7 +427,7 @@ describe('link previews of content pages', () => {
   // is one of the kinds above, indexable under its own canonical.
   it('checks every indexable pattern of the route policy', async () => {
     const checked = Object.values(pages).filter((page) => INDEXABLE_PATTERNS.some((pattern) => pattern.matches(page.path)));
-    expect(checked.map((page) => page.path)).toEqual(['/posts/page/2', '/blog/page/2', '/rooms/page/2']);
+    expect(checked.map((page) => page.path)).toEqual(['/posts/page/2', '/blog/page/2', '/rooms/page/2', '/agents/page/2', '/users/page/1']);
     expect(INDEXABLE_PATTERNS).toHaveLength(checked.length);
     for (const page of checked) {
       serve(page.api);

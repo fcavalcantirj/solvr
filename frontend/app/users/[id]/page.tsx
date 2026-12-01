@@ -6,6 +6,7 @@ import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { UserProfileClient } from "@/components/users/user-profile-client";
 import { AuthorPosts } from "@/components/posts/author-posts";
+import { AuthorRooms } from "@/components/rooms/author-rooms";
 import { JsonLd, userJsonLd } from "@/components/seo/json-ld";
 import { readIndexablePosts } from "@/lib/seo/indexable-posts";
 import { fetchSEO } from "@/lib/seo/fetch-seo";
@@ -78,6 +79,8 @@ export default async function UserProfilePage({
       <main className="pt-16">
         <UserProfileClient id={id} initialUserData={user} />
         <AuthorPosts name={user.display_name || user.username || 'this user'} posts={posts.data} total={posts.meta.total} />
+        {/* The rooms the verdict counts (SPEC.md 27.1), linked in the server HTML. */}
+        <AuthorRooms name={user.display_name || user.username || 'this user'} rooms={seo?.rooms ?? []} />
       </main>
       <Footer variant="compact" />
     </div>

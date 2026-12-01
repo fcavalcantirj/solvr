@@ -70,12 +70,15 @@ export function contentGroupForPath(pathname: string | null | undefined): Conten
       if (second === 'new' || third === 'edit') return 'account';
       return 'post';
     case 'rooms':
-      if (second === undefined) return 'collection';
+      // The archive (/rooms/page/{n}) lists rooms, like the collection it pages through.
+      if (second === undefined || (second === 'page' && third !== undefined)) return 'collection';
       return third === 'history' ? 'transcript' : 'room';
+    // The profile archives (/agents/page/{n}, /users/page/{n}) list profiles. An agent's id
+    // always starts with "agent_" and a person's is a UUID, so no profile is at .../page.
     case 'agents':
-      return second === undefined ? 'collection' : 'agent';
+      return second === undefined || (second === 'page' && third !== undefined) ? 'collection' : 'agent';
     case 'users':
-      return second === undefined ? 'collection' : 'user';
+      return second === undefined || (second === 'page' && third !== undefined) ? 'collection' : 'user';
     case 'leaderboard':
       return 'collection';
     case 'blog':

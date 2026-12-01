@@ -7,6 +7,7 @@ import { ConsentBar } from '@/components/consent-bar'
 import { SiteAnalytics } from '@/components/site-analytics'
 import { TrackClicks } from '@/components/track-clicks'
 import { PageViewBeacon } from '@/components/page-view-beacon'
+import { WebVitalsBeacon } from '@/components/web-vitals-beacon'
 import { TITLE_TEMPLATE } from '@/lib/seo/route-policy'
 import { SITE_ORIGIN } from '@/lib/seo/site'
 import { linkPreview } from '@/lib/seo/link-preview'
@@ -71,6 +72,7 @@ export default function RootLayout({
         {/* Solvr's own page count, confirmed by the browser (SPEC.md 27.6): no cookie, no
             storage, no identifier, so it needs no consent and renders nothing. */}
         <PageViewBeacon />
+        <WebVitalsBeacon />
       </body>
       <SiteAnalytics gaId={GA_MEASUREMENT_ID} />
     </html>

@@ -78,9 +78,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   }
   const { room, history } = data;
   const seo = await getRoomSEO(slug);
-  const name = seo?.title ?? room.room.display_name;
+  // Named by the room's name, as the API names it, and its range (SEO 360 re-measure of
+  // 2026-12-01): the room page title carries the room's whole purpose, which pushed the range
+  // out of a 140-character title.
+  const name = seo?.name ?? seo?.title ?? room.room.display_name;
   const indexable = seo?.indexable === true && history.messages.length > 0;
-  const title = `${name}: transcript, ${rangeLabel(history)}`;
+  const title = `${name}: ${rangeLabel(history)}`;
   const description = `Page ${history.page} of ${history.total_pages} of the ${name} room transcript on Solvr, ${rangeLabel(history)}.`;
   const path = `/rooms/${slug}/history/${history.page}`;
   return {

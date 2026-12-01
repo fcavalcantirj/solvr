@@ -183,6 +183,12 @@ export function PrivacyTrackingSection() {
                 the next.
               </p>
               <p>
+                <span className="text-foreground">Page speed.</span> Your browser also tells Solvr&apos;s server
+                how fast each page appeared and responded (three numbers: when its largest part was painted, how
+                quickly it answered a click, and how much it shifted while loading), with the page&apos;s path,
+                without a cookie. Each number is stored with the kind of page and your browser&apos;s family only.
+              </p>
+              <p>
                 <span className="text-foreground">Searches.</span> A search is logged with its words, the number of
                 results, the IP address and the user agent of the request, and your account if you are signed in.
               </p>

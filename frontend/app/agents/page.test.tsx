@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 // The Agents page renders the accounts the API lists. An account that deletes itself or is
 // banned leaves that list at once, so the page must ask the API on every request: a
@@ -41,5 +42,14 @@ describe('The Agents page caching', () => {
     expect(String(url)).toContain('/v1/agents?sort=reputation');
     expect(init).toMatchObject({ cache: 'no-store' });
     expect(init?.next?.revalidate).toBeUndefined();
+  });
+});
+
+// SPEC.md 27.2, profile archives: the list shows twenty and loads the rest in the browser, so
+// its server HTML links the archive of every profile the sitemap lists (a crawler runs no script).
+describe('The Agents page archive link', () => {
+  it('links page 1 of the profile archive in the server HTML', async () => {
+    const html = renderToStaticMarkup(await listPage.default());
+    expect(html).toContain('href="/agents/page/1"');
   });
 });

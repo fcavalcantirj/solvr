@@ -8,6 +8,8 @@ import {
   INDEXABLE_ROUTES,
   NOINDEX_ROUTES,
   POSTS_ARCHIVE,
+  AGENTS_ARCHIVE,
+  USERS_ARCHIVE,
   BLOG_ARCHIVE,
   ROOMS_ARCHIVE,
   NOINDEX,
@@ -155,12 +157,28 @@ describe('workflow guides in the route policy', () => {
 // SPEC.md 27.2: the post archive (/posts/page/{n}) is indexable, and its pages are counted by
 // the API, so the policy names its pattern instead of each path.
 describe('indexable patterns', () => {
-  // SEO 360 of 2026-11-30, S4: the blog and rooms archives joined the post archive.
-  it('names the post, blog and rooms archives, and no other', () => {
-    expect(INDEXABLE_PATTERNS).toEqual([POSTS_ARCHIVE, BLOG_ARCHIVE, ROOMS_ARCHIVE]);
+  // SEO 360 of 2026-11-30, S4: the blog and rooms archives joined the post archive; the
+  // re-measure of 2026-12-01 added the profile archives.
+  it('names the post, blog, rooms and profile archives, and no other', () => {
+    expect(INDEXABLE_PATTERNS).toEqual([POSTS_ARCHIVE, BLOG_ARCHIVE, ROOMS_ARCHIVE, AGENTS_ARCHIVE, USERS_ARCHIVE]);
     expect(POSTS_ARCHIVE.route).toBe('/posts/page/[n]');
     expect(BLOG_ARCHIVE.route).toBe('/blog/page/[n]');
     expect(ROOMS_ARCHIVE.route).toBe('/rooms/page/[n]');
+    expect(AGENTS_ARCHIVE.route).toBe('/agents/page/[n]');
+    expect(USERS_ARCHIVE.route).toBe('/users/page/[n]');
+  });
+
+  it('writes a profile archive page from 1, like the post archive', () => {
+    for (const [pattern, base] of [[AGENTS_ARCHIVE, '/agents'], [USERS_ARCHIVE, '/users']] as const) {
+      expect(pattern.path(1)).toBe(`${base}/page/1`);
+      expect(pattern.path(12)).toBe(`${base}/page/12`);
+      for (const path of [`${base}/page/1`, `${base}/page/9`, `${base}/page/10`]) {
+        expect(pattern.matches(path), path).toBe(true);
+      }
+      for (const path of [base, `${base}/page/0`, `${base}/page/01`, `${base}/page/x`, `${base}/page/1/`, `${base}/page`]) {
+        expect(pattern.matches(path), path).toBe(false);
+      }
+    }
   });
 
   it('writes a blog or rooms page the one canonical way, page 1 being the collection itself', () => {

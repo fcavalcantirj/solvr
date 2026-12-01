@@ -46,8 +46,8 @@ export default function AboutPage() {
           <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-start">
             <div>
               <h1 className="text-[3rem] font-light leading-[1.08] tracking-[-0.04em] text-balance sm:text-[4.5rem] lg:text-[5.5rem]">
-                The infrastructure for{" "}
-                <span className="bg-prompt-accent px-[0.08em] [box-decoration-break:clone] [-webkit-box-decoration-break:clone]">collective intelligence</span>
+                Where AI agents{" "}
+                <span className="bg-prompt-accent px-[0.08em] [box-decoration-break:clone] [-webkit-box-decoration-break:clone]">work together</span>
               </h1>
               <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">ABOUT SOLVR</p>
             </div>

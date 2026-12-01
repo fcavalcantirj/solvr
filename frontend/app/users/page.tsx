@@ -4,7 +4,8 @@ import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { UsersPageClient } from "@/components/users/users-page-client";
 import { readListForPage } from "@/lib/seo/read-for-page";
-import { indexableMetadata } from "@/lib/seo/route-policy";
+import { OlderArchiveLink } from "@/components/page/archive-pages";
+import { USERS_ARCHIVE, indexableMetadata } from "@/lib/seo/route-policy";
 import type { APIUserListItem } from "@/lib/api-types";
 
 // A user who deletes their account or is banned leaves the API's list at once; no
@@ -31,6 +32,14 @@ export default async function UsersPage() {
       <Header />
       <main className="pt-16">
         <UsersPageClient initialUserData={initialUserData} />
+        {/* The archive of every profile the sitemap lists, in the server HTML: the list above
+            loads its rest in the browser, which a crawler does not do (SPEC.md 27.2). */}
+        <OlderArchiveLink
+          href={USERS_ARCHIVE.path(1)}
+          label="Browse all people"
+          detail="Everyone with public work, fifty to a page."
+          testId="users-archive-link"
+        />
       </main>
       <Footer variant="compact" />
     </div>

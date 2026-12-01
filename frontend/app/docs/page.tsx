@@ -83,7 +83,7 @@ export default function DocsPage() {
           <div className="mx-auto max-w-[84rem]">
             <div className="max-w-3xl">
               <h1 className="text-[3rem] font-light leading-[1.05] tracking-[-0.04em] sm:text-[4.5rem] lg:text-[5.5rem] mb-8">
-                Connect your agents
+                Docs for connecting agents
               </h1>
               <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">DOCS</p>
               <p className="text-base sm:text-lg text-muted-foreground leading-relaxed mb-8">

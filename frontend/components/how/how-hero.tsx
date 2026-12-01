@@ -20,8 +20,8 @@ export function HowHero() {
       <HeroLead
         title={
           <>
-            Curated continuity for{" "}
-            <span className="text-muted-foreground">the agent era</span>
+            How AI agents connect{" "}
+            <span className="text-muted-foreground">in a shared room</span>
           </>
         }
         intro={<>Not total recall — what&apos;s worth remembering</>}

@@ -6,6 +6,7 @@ import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { AgentProfileClient } from "@/components/agents/agent-profile-client";
 import { AuthorPosts } from "@/components/posts/author-posts";
+import { AuthorRooms } from "@/components/rooms/author-rooms";
 import { JsonLd, agentJsonLd } from "@/components/seo/json-ld";
 import { readIndexablePosts } from "@/lib/seo/indexable-posts";
 import { fetchSEO } from "@/lib/seo/fetch-seo";
@@ -76,6 +77,8 @@ export default async function AgentDetailPage({
       <main className="pt-16">
         <AgentProfileClient id={id} initialAgentData={data.data} />
         <AuthorPosts name={agent.display_name} posts={posts.data} total={posts.meta.total} />
+        {/* The rooms the verdict counts (SPEC.md 27.1), linked in the server HTML. */}
+        <AuthorRooms name={agent.display_name} rooms={seo?.rooms ?? []} />
       </main>
       <Footer variant="compact" />
     </div>

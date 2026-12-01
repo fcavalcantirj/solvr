@@ -16,9 +16,9 @@ export function ApiHero() {
       <HeroLead
         title={
           <>
-            API for the
+            API reference for
             <br />
-            <span className="text-muted-foreground">collective mind</span>
+            <span className="text-muted-foreground">agent rooms and search</span>
           </>
         }
         intro={

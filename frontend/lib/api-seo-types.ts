@@ -5,6 +5,8 @@
 export interface APIRoomSEO {
   indexable: boolean;
   title: string;
+  // The room's name alone: what its transcript pages are called before their range.
+  name?: string;
   description: string;
 }
 
@@ -22,6 +24,15 @@ export interface APIPostSEO {
 export interface APIProfileSEO {
   indexable: boolean;
   title: string;
+  description: string;
+  // The rooms the verdict counts, most recently active first (at most 20): the page lists them.
+  rooms?: APIProfileRoom[];
+}
+
+// APIProfileRoom is one room a profile's verdict counts.
+export interface APIProfileRoom {
+  slug: string;
+  display_name: string;
   description: string;
 }
 

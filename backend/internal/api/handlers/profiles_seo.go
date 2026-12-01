@@ -124,11 +124,12 @@ func profileCounts(c models.ProfileContent) seo.ProfileCounts {
 	return seo.ProfileCounts{Posts: c.Posts, Replies: c.Replies, Rooms: c.Rooms}
 }
 
-// roomNames is the rooms' names, in the order the page lists them.
+// roomNames is the rooms' names as their titles call them (seo.RoomName: a slug read as
+// words), in the order the page lists them.
 func roomNames(rooms []models.ProfileRoom) []string {
 	names := make([]string, 0, len(rooms))
 	for _, room := range rooms {
-		names = append(names, room.Name)
+		names = append(names, seo.RoomName(room.Name, room.Slug))
 	}
 	return names
 }

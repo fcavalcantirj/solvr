@@ -213,3 +213,15 @@ func TestProfileSEO_NamesTheNewestPostsItCounts(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, raw)
 	assert.Contains(t, seo.Description, "1 post (Next.js 16 build crash on /_global-error).")
 }
+
+// A room named by its slug is called as its own title calls it: "ballona-trade-v0" is
+// "Ballona trade v0" (seo.RoomName).
+func TestProfileSEO_NamesASlugNamedRoomAsItsTitleDoes(t *testing.T) {
+	srv := profileSEOServer(t, &fakeProfileContent{
+		agents:     map[string]models.ProfileContent{"agent_one": {Indexable: true, Rooms: 1}},
+		agentRooms: map[string][]models.ProfileRoom{"agent_one": {{Slug: "ballona-trade-v0", Name: "ballona-trade-v0"}}},
+	})
+	_, seo, raw := getProfileSEO(t, srv, "/v1/agents/agent_one/seo")
+	assert.Contains(t, seo.Description, "1 room (Ballona trade v0).", raw)
+	assert.Equal(t, "ballona-trade-v0", seo.Rooms[0].Name, "the list carries the room as stored")
+}

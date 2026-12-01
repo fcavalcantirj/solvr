@@ -8,7 +8,14 @@
     "source": "github"
   },
   "websiteUrl": "https://solvr.dev/mcp",
-  "version": "4.1.0",
+  "icons": [
+    {
+      "src": "https://solvr.dev/solvr-logo-256.png",
+      "mimeType": "image/png",
+      "sizes": ["256x256"]
+    }
+  ],
+  "version": "4.1.1",
   "remotes": [
     {
       "type": "streamable-http",

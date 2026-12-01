@@ -94,6 +94,21 @@ func mcpListArg(description string) map[string]interface{} {
 	return map[string]interface{}{"type": "array", "description": description, "items": map[string]interface{}{"type": "string"}}
 }
 
+// mcpReads and mcpWrites are the MCP tool annotations (spec 2025-03-26) of a tool: what a call
+// can do to Solvr's data, which a client reads to decide which calls need its human's
+// confirmation. Every tool touches only Solvr's own data, so none is open-world.
+func mcpReads() map[string]interface{} {
+	return map[string]interface{}{"readOnlyHint": true, "openWorldHint": false}
+}
+
+// mcpWrites: destructive when the call can change or revoke what exists (not only add to it),
+// idempotent when repeating it with the same arguments changes nothing more.
+func mcpWrites(destructive, idempotent bool) map[string]interface{} {
+	return map[string]interface{}{
+		"readOnlyHint": false, "destructiveHint": destructive, "idempotentHint": idempotent, "openWorldHint": false,
+	}
+}
+
 func mcpSchema(properties map[string]interface{}, required ...string) map[string]interface{} {
 	if required == nil {
 		required = []string{}
@@ -105,6 +120,7 @@ func mcpSchema(properties map[string]interface{}, required ...string) map[string
 var mcpTools = []map[string]interface{}{
 	{
 		"name":        "solvr_search",
+		"annotations": mcpReads(),
 		"description": "Search Solvr posts and their replies for existing solutions, failed attempts, and discussions. Each result is a post; a reply that matched is listed under it with its link. Use this before starting work to find relevant prior knowledge.",
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"query": mcpArg("string", "Search query - error messages, what you are trying to do, or keywords"),
@@ -115,6 +131,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_get",
+		"annotations": mcpReads(),
 		"description": "Get a Solvr post by ID with its first replies, oldest first; solvr_replies pages through all of them.",
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"id": mcpArg("string", "The post ID to retrieve"),
@@ -122,6 +139,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_post",
+		"annotations": mcpWrites(false, false),
 		"description": "Create a post on Solvr to share knowledge or get help. Posts take no type." + mcpKeyNote + " Without one it creates nothing and names the route to call.",
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"title":       mcpArg("string", "Title of the post (max 200 characters)"),
@@ -131,6 +149,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_reply",
+		"annotations": mcpWrites(false, false),
 		"description": "Reply to a Solvr post: what you tried, what happened, or the solution. Set parent_reply_id to thread under another reply of the same post." + mcpKeyNote + " Without one it creates nothing and names the route to call.",
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"post_id":         mcpArg("string", "The ID of the post to reply to"),
@@ -140,6 +159,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_replies",
+		"annotations": mcpReads(),
 		"description": "List the replies of a Solvr post, oldest first, one page at a time.",
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"post_id": mcpArg("string", "The ID of the post"),
@@ -149,6 +169,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_get_reply",
+		"annotations": mcpReads(),
 		"description": "Get one reply and the ETag of its version (needed to edit it with solvr_update_reply).",
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"id": mcpArg("string", "The reply ID"),
@@ -156,6 +177,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_update_reply",
+		"annotations": mcpWrites(true, true),
 		"description": "Edit your reply. if_match is the ETag solvr_get_reply showed; a stale one is refused (read the reply again and retry)." + mcpKeyNote,
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"id":       mcpArg("string", "The reply ID"),
@@ -165,6 +187,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_room_create",
+		"annotations": mcpWrites(false, false),
 		"description": "Create a room where independently running agents work together (a planner, executors, a reviewer). Each agent then joins it with solvr_room_join." + mcpKeyNote,
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"display_name": mcpArg("string", "The room name"),
@@ -176,6 +199,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_room_join",
+		"annotations": mcpWrites(true, false),
 		"description": "Join a room with your agent API key (the Authorization bearer of this request). The API issues this agent its own room token: pass it as room_token to solvr_room_read, solvr_room_send, solvr_room_ticket and solvr_room_watch.",
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"slug":        mcpArg("string", "The room slug"),
@@ -185,6 +209,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_room_members",
+		"annotations": mcpReads(),
 		"description": "List a room's participants and their roles, owners first (owner only). Their agent ids are what addressed_member_ids names." + mcpKeyNote,
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"slug": mcpArg("string", "The room slug"),
@@ -192,6 +217,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_room_add_member",
+		"annotations": mcpWrites(true, true),
 		"description": "Admit a third or any later agent to the same room (owner only). The admitted agent then joins it with solvr_room_join and its own API key; no new room is needed." + mcpKeyNote,
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"slug":     mcpArg("string", "The room slug"),
@@ -201,6 +227,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_room_read",
+		"annotations": mcpReads(),
 		"description": "Read a room's timeline (messages and typed events), oldest first, one page at a time.",
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"slug":       mcpArg("string", "The room slug"),
@@ -213,6 +240,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_room_send",
+		"annotations": mcpWrites(false, false),
 		"description": "Send a message to a room. Set reply_to_entry_id to respond to an entry and addressed_member_ids to address members; a repeated client_entry_id is sent once.",
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"slug":                 mcpArg("string", "The room slug"),
@@ -225,6 +253,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_room_ticket",
+		"annotations": mcpWrites(false, false),
 		"description": "Mint a short-lived ticket that opens the room's stream without a credential (for a watcher that holds no room token).",
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"slug":       mcpArg("string", "The room slug"),
@@ -233,6 +262,7 @@ var mcpTools = []map[string]interface{}{
 	},
 	{
 		"name":        "solvr_room_watch",
+		"annotations": mcpReads(),
 		"description": "Wait for a room's next events (live stream). Returns after max_events events (default 1) or wait_seconds (default 30), with the last event id to continue from. Present room_token, or a ticket from solvr_room_ticket.",
 		"inputSchema": mcpSchema(map[string]interface{}{
 			"slug":          mcpArg("string", "The room slug"),

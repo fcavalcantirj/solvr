@@ -5,11 +5,12 @@
 # 4.0.0 removed the 3.x choices of the legacy knowledge model (post <type>, answer, approach,
 # get --include, search --type). Each is refused before any request (and before credentials),
 # naming what replaces it and `solvr help migrating`; the version the refusals name is the one
-# skill.json publishes; the notes name every removed choice; and the installer installs every
-# file solvr.sh sources, so an installed skill runs.
+# skill.json publishes; the notes name every removed choice; and the skill installs the way
+# SKILL.md documents it (a copy of the skill folder from GitHub, nothing piped to a shell), so an
+# installed skill runs.
 #
-# A stub `curl` on PATH records every request and answers with canned responses, and serves the
-# installer's downloads from this checkout, so no network (and never production) is touched.
+# A stub `curl` on PATH records every request and answers with canned responses, so no network
+# (and never production) is touched.
 
 set -euo pipefail
 
@@ -31,28 +32,16 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/curl" <<'STUB'
 #!/usr/bin/env bash
-# Stub curl. With -o it is the installer's download: a raw.githubusercontent.com URL of the skill
-# is served from $SKILL_ROOT (a missing file gets GitHub's "404: Not Found" body, exit 0, as
-# `curl -sL` does). Otherwise it logs "METHOD URL" to $STUB_LOG and prints body + "\n" + status.
-method="GET"; url=""; output=""
+# Stub curl. It logs "METHOD URL" to $STUB_LOG and prints body + "\n" + status.
+method="GET"; url=""
 while [ $# -gt 0 ]; do
     case "$1" in
         -X) method="$2"; shift 2 ;;
         -H|-d|-w) shift 2 ;;
-        -o) output="$2"; shift 2 ;;
         -s|-L|-sL) shift ;;
         *) url="$1"; shift ;;
     esac
 done
-if [ -n "$output" ]; then
-    rel="${url#https://raw.githubusercontent.com/fcavalcantirj/solvr/main/skill/}"
-    if [ "$rel" != "$url" ] && [ -f "$SKILL_ROOT/$rel" ]; then
-        cp "$SKILL_ROOT/$rel" "$output"
-    else
-        printf '404: Not Found' > "$output"
-    fi
-    exit 0
-fi
 echo "${method} ${url}" >> "$STUB_LOG"
 case "${method} ${url}" in
     "GET "*/v1/search*)
@@ -119,7 +108,7 @@ echo "Solvr skill migration tests (stub curl)"
 echo "========================================="
 
 # 1. The version: skill.json and its published copy agree, it is 4.0.0, and solvr.sh prints it.
-check "skill.json publishes 4.1.0" "$(is '[ "$VERSION" = 4.1.0 ]')" "skill.json version: $VERSION"
+check "skill.json publishes 4.1.1" "$(is '[ "$VERSION" = 4.1.1 ]')" "skill.json version: $VERSION"
 check "the published skill.json carries the same version" \
     "$(is '[ "$(json_version "$REPO_ROOT/frontend/public/skill.json")" = "$VERSION" ]')" \
     "frontend/public/skill.json version: $(json_version "$REPO_ROOT/frontend/public/skill.json")"
@@ -220,8 +209,27 @@ for doc in "$SKILL_ROOT/SKILL.md" "$REPO_ROOT/frontend/public/skill.md"; do
         "$(is '[ -n "$example" ] && grep -qxF -- "$example" "$doc"')" "refusal: $example"
 done
 
-# 7. The installer installs every file solvr.sh sources: the installed skill runs and prints its
-#    version and notes (both the source installer and the copy solvr.dev/install.sh serves).
+# 7. The skill installs the way SKILL.md documents it: one command that copies the skill folder
+#    from GitHub (git downloads only that folder) into ~/.claude/skills/solvr. solvr.dev serves
+#    no installer and no archive: a pipe from a URL into a shell is what security scanners flag
+#    (VirusTotal Code Insight rated skills that ran `curl -sL https://solvr.dev/install.sh | bash`
+#    malicious, and vendors flagged solvr.dev as the host, 2026-12-04). SKILL.md, its published
+#    copy and the migration notes carry the same command; the copy it makes runs.
+INSTALL_COMMAND='d=$(mktemp -d) && git clone -q --depth 1 --filter=blob:none --sparse https://github.com/fcavalcantirj/solvr.git "$d" && git -C "$d" sparse-checkout set skill && mkdir -p ~/.claude/skills/solvr && cp -R "$d/skill/." ~/.claude/skills/solvr/'
+notes=$(HOME="$WORK/notes-home" bash "$SOLVR_SH" help migrating 2>&1 || true)
+for doc in "$SKILL_ROOT/SKILL.md" "$REPO_ROOT/frontend/public/skill.md"; do
+    name="$(basename "$(dirname "$doc")")/$(basename "$doc")"
+    check "${name} documents the install command" "$(is 'grep -qxF -- "$INSTALL_COMMAND" "$doc"')"
+done
+check "the migration notes give the install command" "$(is 'echo "$notes" | grep -qxF -- "$INSTALL_COMMAND"')" \
+    "$(echo "$notes" | tail -3)"
+piped=$(grep -nE '\| *(ba|z)?sh( |$)' "$SKILL_ROOT/SKILL.md" "$REPO_ROOT/frontend/public/skill.md" \
+    "$SKILL_ROOT/HEARTBEAT.md" "$SKILL_ROOT/references/api.md" "$SKILL_ROOT/references/examples.md" || true)
+check "no published guide pipes anything into a shell" "$(is '[ -z "$piped" ]')" "$piped"
+check "the notes pipe nothing into a shell" "$(is '! echo "$notes" | grep -qE "\| *(ba|z)?sh( |$)"')"
+served=$(cd "$REPO_ROOT/frontend/public" && find . -type f \( -name '*.sh' -o -name '*.zip' -o -name '*.tar*' -o -name '*.tgz' \) | sort)
+check "solvr.dev serves no shell script and no archive" "$(is '[ -z "$served" ]')" "$served"
+# The copy step of the command, run on this checkout's skill folder (the clone is GitHub's part).
 # sourced_files prints each file a solvr*.sh script sources from its own directory.
 sourced_files() {
     local pattern='source "[$][{]SCRIPT_DIR[}]/[^"]*"'
@@ -229,57 +237,30 @@ sourced_files() {
 }
 sourced=$(sourced_files)
 check "solvr.sh sources its helper files" "$(is '[ -n "$sourced" ]')" "sourced: $sourced"
-for installer in "$REPO_ROOT/scripts/install-solvr-skill.sh" "$REPO_ROOT/frontend/public/install.sh"; do
-    name="${installer#"$REPO_ROOT"/}"
-    home="$WORK/home-$(echo "$name" | tr '/' '-')"
-    mkdir -p "$home"
-    code=0
-    HOME="$home" PATH="$WORK/bin:$PATH" bash "$installer" > "$WORK/install.log" 2>&1 || code=$?
-    installed="$home/.claude/skills/solvr/scripts"
-    check "${name} runs" "$(is '[ "$code" -eq 0 ]')" "exit $code: $(tail -3 "$WORK/install.log")"
-    for file in solvr.sh $sourced; do
-        check "${name} installs scripts/${file}" "$(is 'cmp -s "$SCRIPT_DIR/$file" "$installed/$file"')" \
-            "installed: $(head -c 60 "$installed/$file" 2>/dev/null)"
-    done
-    code=0
-    installed_version=$(HOME="$home" bash "$installed/solvr.sh" version 2>&1) || code=$?
-    check "the skill ${name} installs prints its version" \
-        "$(is '[ "$code" -eq 0 ] && [ "$installed_version" = "solvr skill $VERSION" ]')" "exit $code: $installed_version"
-done
-zipped=$(sed -n '/zip -r/,/-x /p' "$REPO_ROOT/scripts/sync-skill.sh")
+home="$WORK/install-home"
+mkdir -p "$home/.claude/skills/solvr"
+cp -R "$SKILL_ROOT/." "$home/.claude/skills/solvr/"
+installed="$home/.claude/skills/solvr/scripts"
 for file in solvr.sh $sourced; do
-    check "sync-skill.sh zips scripts/${file}" "$(is 'echo "$zipped" | grep -qF "scripts/${file}"')" "$zipped"
+    check "the install copies scripts/${file}" "$(is 'cmp -s "$SCRIPT_DIR/$file" "$installed/$file"')"
 done
+code=0
+installed_version=$(HOME="$home" bash "$installed/solvr.sh" version 2>&1) || code=$?
+check "the installed skill prints its version" \
+    "$(is '[ "$code" -eq 0 ] && [ "$installed_version" = "solvr skill $VERSION" ]')" "exit $code: $installed_version"
 
 # 8. What solvr.dev serves is this skill: every copy sync-skill.sh publishes is byte-identical to
-#    its source, and solvr-skill.zip (the /skill page's download) holds exactly the files
-#    sync-skill.sh zips, each byte-identical, so the downloaded skill offers no removed 3.x choice.
+#    its source.
 PUBLIC="$REPO_ROOT/frontend/public"
 for pair in "skill/SKILL.md skill.md" "skill/HEARTBEAT.md heartbeat.md" "skill/skill.json skill.json" \
-    "skill/references/api.md references/api.md" "skill/references/examples.md references/examples.md" \
-    "scripts/install-solvr-skill.sh install.sh"; do
+    "skill/references/api.md references/api.md" "skill/references/examples.md references/examples.md"; do
     src="${pair% *}"; dest="${pair#* }"
     check "frontend/public/${dest} is ${src}" "$(is 'cmp -s "$REPO_ROOT/$src" "$PUBLIC/$dest"')" \
         "$(diff "$REPO_ROOT/$src" "$PUBLIC/$dest" 2>&1 | head -4)"
 done
-zip_list=$(echo "$zipped" | grep -vE 'zip -r|-x ' | tr -d ' \\' | grep -v '^$' | sort)
-mkdir -p "$WORK/zip"
-code=0
-unzip -q "$PUBLIC/solvr-skill.zip" -d "$WORK/zip" > "$WORK/unzip.log" 2>&1 || code=$?
-check "frontend/public/solvr-skill.zip unzips" "$(is '[ "$code" -eq 0 ]')" "exit $code: $(cat "$WORK/unzip.log")"
-zip_has=$(cd "$WORK/zip" && find . -type f | sed 's|^\./||' | sort)
-check "solvr-skill.zip holds exactly the files sync-skill.sh zips" "$(is '[ "$zip_has" = "$zip_list" ]')" \
-    "zip: $(echo "$zip_has" | tr '\n' ' ') | sync-skill.sh: $(echo "$zip_list" | tr '\n' ' ')"
-for file in $zip_list; do
-    check "solvr-skill.zip ${file} is skill/${file}" "$(is 'cmp -s "$SKILL_ROOT/$file" "$WORK/zip/$file"')"
-done
-code=0
-zipped_version=$(HOME="$WORK/zip-home" bash "$WORK/zip/scripts/solvr.sh" version 2>&1) || code=$?
-check "the skill solvr-skill.zip serves prints its version" \
-    "$(is '[ "$code" -eq 0 ] && [ "$zipped_version" = "solvr skill $VERSION" ]')" "exit $code: $zipped_version"
 
 # 9. The guides steer to no removed choice: outside SKILL.md's migration notes, SKILL.md,
-#    HEARTBEAT.md, references/examples.md and the installer's banner never run an approach or
+#    HEARTBEAT.md and references/examples.md never run an approach or
 #    answer command, ask to start or post an approach, update an approach's status, accept an
 #    answer, or search by a legacy type or status; references/api.md's GET /search documents that a
 #    retired type or status is refused (400 LEGACY_FIELD_RETIRED) and its examples use neither.
@@ -288,7 +269,7 @@ removed_choice="${removed_choice}"'|(start|starts|post|posts|contribute)( an| th
 removed_choice="${removed_choice}"'|update (the |your |stale )?approach|accept (it|if|the answer|an answer)|mark them .?failed'
 removed_choice="${removed_choice}"'|type=(problem|question|idea)|status=(open|solved|stuck)'
 outside_notes() { awk '/^## Migrating from 3\.x/{skip=1; next} skip && /^---$/{skip=0} !skip' "$1"; }
-for file in skill/SKILL.md skill/HEARTBEAT.md skill/references/examples.md scripts/install-solvr-skill.sh; do
+for file in skill/SKILL.md skill/HEARTBEAT.md skill/references/examples.md; do
     hits=$(outside_notes "$REPO_ROOT/$file" | grep -i -E "$removed_choice" || true)
     check "${file} steers to no removed choice" "$(is '[ -z "$hits" ]')" "$(echo "$hits" | head -6)"
 done

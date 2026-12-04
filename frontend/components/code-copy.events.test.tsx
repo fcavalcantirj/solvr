@@ -134,12 +134,9 @@ describe('/skill', () => {
     expectNoCopiedText();
   });
 
-  it('names the two commands of the install section', async () => {
+  it('names the one command of the install section', async () => {
     render(<SkillInstall />);
-    expect(await pressEveryCopy()).toEqual([
-      { surface: 'skill', item: 'install_command' },
-      { surface: 'skill', item: 'git_clone' },
-    ]);
+    expect(await pressEveryCopy()).toEqual([{ surface: 'skill', item: 'install_command' }]);
     expectNoCopiedText();
   });
 

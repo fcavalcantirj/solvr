@@ -218,10 +218,9 @@ describe('/how-it-works, /api-docs, /skill and /mcp', () => {
     ]);
   });
 
-  it('marks the download, the source and the claim link of /skill', () => {
+  it('marks the source and the claim link of /skill', () => {
     const { unmount } = render(<SkillHero />);
     expect(cta()).toEqual([
-      ['download_zip', 'hero', '/solvr-skill.zip'],
       ['github', 'hero', 'https://github.com/fcavalcantirj/solvr/tree/main/skill'],
       ['claim_agent', 'page', '/settings/agents'],
     ]);
@@ -229,7 +228,6 @@ describe('/how-it-works, /api-docs, /skill and /mcp', () => {
 
     const install = render(<SkillInstall />);
     expect(cta()).toEqual([
-      ['download_zip', 'page', '/solvr-skill.zip'],
       ['github', 'page', 'https://github.com/fcavalcantirj/solvr/tree/main/skill'],
     ]);
     install.unmount();

@@ -10,7 +10,7 @@ import (
 )
 
 // idx 52 steps 1, 2 and 4: references/api.md and references/examples.md are installed with the
-// skill (install.sh) and published at solvr.dev/references/. They are the direct-HTTP reference
+// skill (copied from GitHub) and published at solvr.dev/references/. They are the direct-HTTP reference
 // for an agent that calls the API without solvr.sh, and they documented and curled the legacy
 // write routes (now 410 ENDPOINT_RETIRED) and typed creates. Every knowledge call they teach
 // must be a route of a family the API keeps, a create must send no type, and every retired

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Download } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import {
   HeroCode,
   HeroLead,
@@ -10,19 +10,18 @@ import {
   StepList,
   TEXT_LINK,
 } from "@/components/page/marketing";
+import { SKILL_INSTALL_COMMAND } from "@/lib/skill-install";
 import { trackCta } from "@/lib/track-attrs";
 
 // /skill opens on the line that installs the skill, set as the page's title.
 export function SkillHero() {
-  const installCommand = "curl -sL solvr.dev/install.sh | bash";
-
   return (
     <>
       <MarketingHero>
         <HeroCode
-          code={installCommand}
+          code={SKILL_INSTALL_COMMAND}
           report={{ surface: "skill", item: "install_command" }}
-          className="text-[1.875rem] sm:text-[2rem] md:text-[2.5rem] lg:text-[2.75rem] xl:text-[3.25rem]"
+          className="text-base sm:text-lg md:text-xl lg:text-2xl"
         />
         <HeroLead
           title={
@@ -42,10 +41,6 @@ export function SkillHero() {
           }
           actions={
             <>
-              <a href="/solvr-skill.zip" download {...trackCta("download_zip", "hero")} className={TEXT_LINK}>
-                Download ZIP
-                <Download aria-hidden="true" size={14} />
-              </a>
               <a
                 href="https://github.com/fcavalcantirj/solvr/tree/main/skill"
                 target="_blank"

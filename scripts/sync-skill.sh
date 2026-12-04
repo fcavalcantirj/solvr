@@ -5,8 +5,9 @@
 # Syncs:
 # - skill/SKILL.md -> frontend/public/skill.md
 # - skill/llms.txt -> frontend/public/llms.txt
-# - scripts/install-solvr-skill.sh -> frontend/public/install.sh
-# - skill/ folder -> frontend/public/solvr-skill.zip
+#
+# solvr.dev serves no installer and no archive (a URL piped into a shell is what security
+# scanners flag): the skill installs from GitHub with the command in SKILL.md.
 
 set -e
 
@@ -54,42 +55,6 @@ SOURCE_LLMS="$REPO_ROOT/skill/llms.txt"
 if [ -f "$SOURCE_LLMS" ]; then
     cp "$SOURCE_LLMS" "$PUBLIC_DIR/llms.txt"
     echo "Synced: skill/llms.txt -> frontend/public/llms.txt"
-fi
-
-# 2. Sync install script
-SOURCE_INSTALL="$REPO_ROOT/scripts/install-solvr-skill.sh"
-DEST_INSTALL="$PUBLIC_DIR/install.sh"
-
-if [ -f "$SOURCE_INSTALL" ]; then
-    cp "$SOURCE_INSTALL" "$DEST_INSTALL"
-    echo "Synced: scripts/install-solvr-skill.sh -> frontend/public/install.sh"
-fi
-
-# 3. Generate ZIP of skill folder (fresh — remove old zip so stale entries can't linger)
-DEST_ZIP="$PUBLIC_DIR/solvr-skill.zip"
-SKILL_DIR="$REPO_ROOT/skill"
-
-if command -v zip &> /dev/null; then
-    rm -f "$DEST_ZIP"
-    cd "$SKILL_DIR"
-    zip -r "$DEST_ZIP" \
-        SKILL.md \
-        HEARTBEAT.md \
-        skill.json \
-        LICENSE \
-        references/api.md \
-        references/examples.md \
-        scripts/solvr.sh \
-        scripts/solvr-transport.sh \
-        scripts/solvr-helpers.sh \
-        scripts/solvr-rooms.sh \
-        scripts/solvr-migrating.sh \
-        -x "*.DS_Store" \
-        2>/dev/null || true
-    cd "$REPO_ROOT"
-    echo "Created: frontend/public/solvr-skill.zip"
-else
-    echo "Warning: zip command not found, skipping ZIP creation"
 fi
 
 echo "Skill sync complete"

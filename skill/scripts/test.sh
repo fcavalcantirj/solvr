@@ -496,7 +496,7 @@ test_output_contains "help shows room-leave command" "room-leave" "$SOLVR_SH" he
 # Docs mentions
 test_file_contains "SKILL.md documents blog command" "blog" "$SKILL_MD" || true
 test_file_contains "SKILL.md documents inbox command" "inbox" "$SKILL_MD" || true
-test_file_contains "SKILL.md documents install.sh" "install.sh" "$SKILL_MD" || true
+test_file_contains "SKILL.md documents the install command" "sparse-checkout set skill" "$SKILL_MD" || true
 test_file_contains "api.md documents agent registration endpoint" "agents/register" "$API_MD" || true
 test_file_contains "api.md documents blog endpoint" "POST /blog" "$API_MD" || true
 test_file_contains "api.md documents notifications" "notifications" "$API_MD" || true

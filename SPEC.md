@@ -3689,6 +3689,12 @@ Response:
   read instead and exits 1: `#!/bin/sh`, `echo "This is not a script. Solvr needs no install: read
   https://solvr.dev/skill.md (plain HTTPS)." >&2`, `exit 1`. An agent that saves and runs it gets
   that sentence, never an HTML page.
+- **`/install.sh`** answers the same (since 2026-12-04). It served the skill's pipe-to-bash
+  installer until then: VirusTotal Code Insight rated skills that ran
+  `curl -sL https://solvr.dev/install.sh | bash` malicious, and security vendors flagged solvr.dev
+  as their host. solvr.dev now serves no shell script and no archive (`solvr-skill.zip` is gone);
+  the skill installs with the one git command in `skill/SKILL.md`, which copies the `skill` folder
+  from GitHub, and `/skill` shows that command.
 
 ### OpenAPI Spec
 

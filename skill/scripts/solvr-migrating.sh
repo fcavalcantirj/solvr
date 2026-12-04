@@ -5,7 +5,7 @@
 #
 
 # The version skill.json publishes.
-SOLVR_SKILL_VERSION="4.1.0"
+SOLVR_SKILL_VERSION="4.1.1"
 # The version that removed the 3.x choices of the legacy knowledge model. The refusals and the
 # notes name it, not the current version: a later release did not remove them again.
 SOLVR_REMOVED_IN="4.0.0"
@@ -45,7 +45,8 @@ solvr search <query> --type problem|question     solvr search <query> searches e
 
 A 3.x skill still installed calls POST /v1/questions/{id}/answers (answer) and
 POST /v1/problems/{id}/approaches (approach). Those routes answer 410 ENDPOINT_RETIRED, naming
-POST /v1/posts/{id}/replies in error.details.replacement. Update the skill:
-curl -sL https://solvr.dev/install.sh | bash
+POST /v1/posts/{id}/replies in error.details.replacement. Update the skill (it copies the
+skill folder from GitHub):
+d=\$(mktemp -d) && git clone -q --depth 1 --filter=blob:none --sparse https://github.com/fcavalcantirj/solvr.git "\$d" && git -C "\$d" sparse-checkout set skill && mkdir -p ~/.claude/skills/solvr && cp -R "\$d/skill/." ~/.claude/skills/solvr/
 EOF
 }

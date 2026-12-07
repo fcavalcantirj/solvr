@@ -594,12 +594,14 @@ covers with the author's upload and a 24 h cadence. Still owed, in this order:
   histogram, propose T from the 30 impression-earning posts; never pick T by hand. Felipe's decision 2026-11-08: a
   many-signal gate with an LLM index, not a word-count gate (measured: 18 of the 30 posts with impressions are
   under 150 words).
-- **B3 weekly SEO intake.** A job that reads Search Console (queries, pages, CTR, position) and GA4 through a
-  Google service account (`GOOGLE_SERVICE_ACCOUNT_JSON` on solvr-api; Felipe creates it and grants
-  `sc-domain:solvr.dev` + GA4 property 523300499), stores `seo_page_metrics` / `seo_query_metrics`, joins Solvr's
-  own zero-result searches, and writes a ranked action list (retitle, push, content gaps, prune, stale) to
-  `GET /admin/seo/intake` plus one notice to hello@. Build and test against a fake Google first; the credential
-  is the only blocker. Today nothing in the backend reads Google data.
+- **B3 weekly SEO intake: SHIPPED 2026-12-07 (cc720ed1, migration 151).** SPEC.md 27.6, "Weekly SEO intake". The
+  API reads Search Console and GA4 through the owner's service account (Restricted on `sc-domain:solvr.dev`,
+  Viewer on GA4 523300499; key on the owner's Mac at `~/.config/solvr/gsc-service-account.json`). solvr-api env:
+  `GOOGLE_SERVICE_ACCOUNT_JSON`, `SEO_INTAKE_GSC_SITE`, `SEO_INTAKE_GA4_PROPERTY`, `SEO_INTAKE_NOTIFY_TO`. One run
+  per 28-day window (ends on the last Sunday at least 3 days ago), checked hourly; the ranked list (retitle, push,
+  gap, stale, prune) is at `GET /admin/seo/intake` and mailed once to hello@. First run (window to 2026-11-29):
+  25 retitle, 10 push, 4 gap, 4 stale, 232 prune; mail delivered. The B2 quality gate can read
+  `seo_page_metrics` for its impressions signal.
 - **Felipe's part:** post the drafts in `docs/distribution/` (dev.to article, Show HN, directory listings); the
   audit found zero outside mentions and that is the whole non-brand gap.
 - **Open measurement:** homepage LCP 3.2-3.4 s (mobile lab); `display: optional` changed nothing; next spike is

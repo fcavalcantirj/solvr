@@ -233,6 +233,21 @@ func main() {
 		log.Println("Blog cover job started (runs every hour; draws 24 h after publication)")
 	}
 
+	// Weekly SEO intake (Release B3, SPEC.md 27.6): reads Search Console and GA4 through the
+	// service account once per 28-day window, stores the ranked action list and mails it
+	// (api.NewSEOIntakeJob: nil without GOOGLE_SERVICE_ACCOUNT_JSON or SEO_INTAKE_GSC_SITE).
+	var seoIntakeCancel context.CancelFunc
+	intakeJob, intakeNote := api.NewSEOIntakeJob(pool)
+	if intakeJob != nil {
+		var intakeCtx context.Context
+		intakeCtx, seoIntakeCancel = context.WithCancel(context.Background())
+		go intakeJob.RunScheduled(intakeCtx, jobs.DefaultSEOIntakeInterval)
+		log.Println("SEO intake job started (checks every hour; one run per 28-day window)")
+	}
+	if intakeNote != "" {
+		log.Println("SEO intake: " + intakeNote)
+	}
+
 	// Start health check monitoring job if database is available
 	var healthCheckCancel context.CancelFunc
 	if pool != nil {
@@ -322,6 +337,9 @@ func main() {
 	}
 	if blogCoverCancel != nil {
 		blogCoverCancel()
+	}
+	if seoIntakeCancel != nil {
+		seoIntakeCancel()
 	}
 	if webhookDeliveryCancel != nil {
 		webhookDeliveryCancel()

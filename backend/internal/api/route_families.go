@@ -538,6 +538,7 @@ var RouteFamilies = []RouteFamily{
 			"GET /admin/return-usage",
 			"GET /admin/ops/slo",
 			"GET /admin/seo/baseline",
+			"GET /admin/seo/intake",
 			"GET /admin/traffic/summary",
 			"GET /admin/traffic/vitals",
 			"POST /admin/traffic/reclassify",

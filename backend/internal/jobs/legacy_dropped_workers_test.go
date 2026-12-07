@@ -21,6 +21,7 @@ import (
 	"github.com/fcavalcantirj/solvr/internal/db"
 	"github.com/fcavalcantirj/solvr/internal/hub"
 	"github.com/fcavalcantirj/solvr/internal/jobs"
+	"github.com/fcavalcantirj/solvr/internal/seointake"
 	"github.com/fcavalcantirj/solvr/internal/services"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -467,7 +468,38 @@ func scheduledWorkers(pool *db.Pool, tracer *dbErrorTracer) []probeWorker {
 				t.Errorf("blog cover job = %+v; want a run, not a busy lock", run)
 			}
 		}},
+		{"job:SEOIntakeJob", func(ctx context.Context, t *testing.T) {
+			// A probe Google and mailer: lock, state, searches, posts, the run's save and the
+			// notice mark all run their SQL.
+			run := jobs.NewSEOIntakeJob(db.NewSEOIntakeRepository(pool), probeSearchData{}, probeMailer{}, "owner@example.com").RunOnce(ctx)
+			if run.Err != nil || !run.Ran || !run.Notified {
+				t.Errorf("seo intake job = %+v; want a stored, mailed run", run)
+			}
+		}},
 	}
+}
+
+// probeSearchData answers a fixed window: the probe exercises the intake's SQL, not Google.
+type probeSearchData struct{}
+
+func (probeSearchData) Site() string { return "sc-domain:solvr.dev" }
+
+func (probeSearchData) SearchRows(_ context.Context, _, _ time.Time, dimension string) ([]seointake.Row, error) {
+	if dimension == "query" {
+		return []seointake.Row{{Key: "connect two coding agents", Impressions: 40, Position: 42}}, nil
+	}
+	return []seointake.Row{{Key: "https://solvr.dev/", Clicks: 5, Impressions: 300, Position: 4}}, nil
+}
+
+func (probeSearchData) PageSessions(context.Context, time.Time, time.Time) (map[string]services.PageSessions, error) {
+	return map[string]services.PageSessions{"/": {Sessions: 2, Engaged: 1}}, nil
+}
+
+// probeMailer accepts the notice without sending it.
+type probeMailer struct{}
+
+func (probeMailer) Send(context.Context, string, string, string, string, ...map[string]string) (string, error) {
+	return "probe", nil
 }
 
 // probeCoverDrawer draws nothing: the probe exercises the job's SQL, not the image model.

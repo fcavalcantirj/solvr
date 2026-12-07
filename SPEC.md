@@ -7237,6 +7237,60 @@ machine at load 164, and Chrome's own report has no field data at this traffic).
   under Google's thresholds (LCP 2500/4000 ms, INP 200/500 ms, CLS 0.1/0.25). Performance is judged on these
   field numbers; lab Lighthouse runs are for comparing two builds, interleaved.
 
+**Weekly SEO intake** (Release B3, 2026-12-07). Search Console and GA4 are read by the API itself, through a
+Google service account the owner created (Restricted on the Search Console property, Viewer on the GA4 property;
+read access proven live on 2026-12-07).
+- **Settings** (solvr-api env): `GOOGLE_SERVICE_ACCOUNT_JSON` (the key file, line breaks removed),
+  `SEO_INTAKE_GSC_SITE` (the Search Console property, `sc-domain:solvr.dev`), `SEO_INTAKE_GA4_PROPERTY` (the
+  numeric property, optional: without it the GA4 columns stay empty) and `SEO_INTAKE_NOTIFY_TO` (one bare
+  address, optional: without it no email is sent). Without the key or the site the job does not start, and
+  the log says which setting is missing. Scopes: `webmasters.readonly` and `analytics.readonly` only.
+- **Windows.** A run covers the 28 days ending on the last Sunday at least 3 days ago (Search Console's
+  final data lags 2-3 days), and the 28 days before it as the previous window. The job checks every hour and
+  runs once per window: a successful run is never repeated, a failed one is recorded with its error and
+  retried on the next hour. One run at a time across instances (advisory lock `solvr:seo_intake`).
+- **Read.** Search Console `searchAnalytics/query` (`dataState: final`, paged by 25,000 rows): pages for both
+  windows, queries for the current one. GA4 `runReport` by `pagePath`: sessions and engaged sessions (GA4 sees
+  only visitors who accepted the consent bar, 27.7, so it is stored beside each page, never ranked on).
+  Solvr's own zero-result searches in the window, through `counted_search_queries` and the same gap rule as
+  the baseline (an empty answer the caller narrowed by a filter is not a gap).
+- **Stored** (migration 000151): `seo_page_metrics` (one row per window and path: clicks, impressions, CTR,
+  position, the previous window's clicks and impressions, GA4 sessions), `seo_query_metrics` (one row per
+  window and query), and `seo_intake_runs` (one row per window: status, error, the report, when it was mailed).
+- **The action list.** Every threshold is measured on the window itself, never set by hand:
+  - the site's CTR by position band (1-3, 4-7, 8-10, 11-20, 21-50, over 50) and its page-one CTR (positions up
+    to 10);
+  - a page or query is notable when its impressions reach the window's 75th percentile.
+
+  The kinds, each ranked by its own score:
+  - `retitle`: a notable page on page one whose CTR is under half its band's. Score: the clicks it missed
+    (impressions times the band's CTR, less its clicks).
+  - `push`: a notable page on page two (position over 10, up to 20). Score: impressions times the page-one CTR,
+    less its clicks.
+  - `gap`: a notable query, not a brand query, whose best position is over 20 (`source: search_console`, score:
+    impressions); and a search people ran on Solvr at least twice in the window with nothing found
+    (`source: solvr_search`, score: times asked). Search Console's gaps are listed first, then Solvr's. A brand
+    query contains the site's name, which is the first label of the property's domain (the rule of
+    `cmd/seo-report`).
+  - `stale`: a page notable in the previous window that kept under half its impressions. Score: impressions
+    lost.
+  - `prune`: an indexable post (the sitemap's rule, 27.1) created before the previous window began, with no
+    impression in either window. Score: its age in days.
+
+  Each kind answers its `total` and its first 20 `items`. An item has `target` (a path or a query),
+  `source`, the window's `clicks`, `impressions`, `ctr` and `position`, `previous_impressions` where it
+  applies, `score` and `reason` (one sentence with the numbers).
+- **`GET /admin/seo/intake[?window_end=YYYY-MM-DD]`** (operator-only, `no-store`, in `OperatorReports`): the
+  latest run, or the run of that window: `{"data": {"window_start", "window_end", "previous_start",
+  "previous_end", "ran_at", "status", "error", "pages", "queries", "reference": {"band_ctr", "page_one_ctr",
+  "page_impressions_p75", "query_impressions_p75", "previous_page_impressions_p75"}, "actions": {"retitle",
+  "push", "gap", "stale", "prune"}, "notified_at"}}`. 404 `NOT_FOUND` when no run exists; 400 on a malformed
+  date.
+- **The notice.** After a successful run, one email goes to `SEO_INTAKE_NOTIFY_TO` from the transactional
+  sender (16.6): each kind's total and its first five items. It is sent once per window (`notified_at`) and
+  logged with Resend's message id (the recipient is a mailbox, not a user, so no `email_messages` row); a
+  failed send is logged and tried again on the next hour.
+
 ## 27.7 Analytics events and consent
 
 Google Analytics is the one measurement that needs the visitor's consent. It runs in the

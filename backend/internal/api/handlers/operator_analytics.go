@@ -143,6 +143,11 @@ var OperatorReports = []OperatorReport{
 		Path:    "/admin/ops/slo",
 		Reports: "core-API availability, p95 read, timeline-write and delivery latency against their targets, search latency and delivery queue lag",
 	},
+	{
+		Method:  http.MethodGet,
+		Path:    "/admin/seo/intake",
+		Reports: "the weekly SEO intake: Search Console pages and queries, GA4 sessions and the ranked action list of a 28-day window",
+	},
 }
 
 // ApplyOperatorReportCachePolicy marks a response as one caller's private

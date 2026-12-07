@@ -102,7 +102,7 @@ func TestCutoverRollback_DownPathKeepsOrArchivesEveryPostCutoverWrite(t *testing
 		WHERE relnamespace = 'public'::regnamespace AND relname = 'answers'`), "archived before the rollback")
 
 	applied := migrateDownTo84(ctx, t, pool)
-	require.Equal(t, 66, applied, "down migrations 000150..000085")
+	require.Equal(t, 67, applied, "down migrations 000151..000085")
 
 	var replies *string
 	require.NoError(t, pool.QueryRow(ctx, `SELECT to_regclass('replies')::text`).Scan(&replies))

@@ -7043,6 +7043,11 @@ they behaved together:
   class. Each of them that is `human` or `unclassified` becomes `automation`.
 - **B3 `repeated_query`**: one `ip_address` sending one `query_normalized` twenty or more times in one UTC
   clock hour. Each of those searches that is `human`, `agent` or `unclassified` becomes `automation`.
+- **B5 `search_burst`** (360 check 2026-12-11): more than ten searches from one `ip_address` in one UTC clock
+  minute, whatever their queries and class. Each of them that is `human`, `agent` or `unclassified` becomes
+  `automation`. A search with no stored address is never grouped. Measured over the 60 days before the rule:
+  2,758 address-minutes held 1-5 searches and 27 held 6-10; only the sqlmap scan of 2026-12-10 went above
+  ten (21-48 a minute, a new payload each time, which B3 never groups).
 - **B4 `page_view_burst`** (000148, SEO audit 2026-11-08): more than five page views from one `source_key` in
   one UTC clock minute, whatever their class. Each of them that is `human` becomes `automation`. A row with
   no key is never grouped. Measured over the 30 days before the rule: minutes with 1-5 views held 4,870
@@ -7058,8 +7063,8 @@ they behaved together:
 A run covers a window whose start is rounded down to its clock hour, in one transaction. B1 and B2 are
 undone first for every row of the window they flagged, then applied again, so a copy that arrived after a
 flag gives the flow back: the start to `human`, the fetch to `agent`, with no reason; B4 likewise (a flagged
-view goes back to `human`/`browser`), so a threshold change re-judges the window. B3 never undoes: a
-clock hour's count of a query only grows. A run also classifies the window's `unclassified` searches from
+view goes back to `human`/`browser`), so a threshold change re-judges the window. B3 and B5 never undo:
+a clock hour's count of a query, and a clock minute's count of an address, only grow. A run also classifies the window's `unclassified` searches from
 their stored user agent. A second run over the same rows changes nothing.
 
 - **The job** (`jobs.TrafficClassifyJob`): every 15 minutes over the trailing 2 hours, on every API
@@ -7069,7 +7074,7 @@ their stored user agent. A second run over the same rows changes nothing.
   window: body `{"from": RFC 3339, "to": RFC 3339, "dry_run": bool, "legacy_page_views": bool}`, `from` <
   `to` ≤ now, at most 366 days, else 400 `VALIDATION_ERROR`; while a run holds the lock, 409
   `CLASSIFICATION_RUNNING`. It answers `{"data": {"from", "to", "dry_run", "rules": {"stored_user_agents",
-  "reset", "fetched_without_copy", "connect_burst", "repeated_query", "page_view_reset", "page_view_burst"
+  "reset", "fetched_without_copy", "connect_burst", "repeated_query", "search_burst", "page_view_reset", "page_view_burst"
   and, with `legacy_page_views`, "page_view_burst_legacy"}, "funnel_events": {"before", "after"},
   "search_queries": {"before", "after"}, "page_view_events": {"before", "after"}}}`, each of
   `before`/`after` a list of `{traffic_class, traffic_reason, count}` over the window (page views that a

@@ -98,6 +98,10 @@ func mountV1Routes(r *chi.Mux, pool *db.Pool, ipfsAPIURL string, embeddingServic
 		// Moderation verdicts are recorded as system replies on the post, not legacy comments.
 		moderationVerdicts := db.NewModerationReplyWriter(pool)
 		postsHandler.SetCommentRepo(moderationVerdicts)
+		// A moderation that fails every attempt (a revoked key, an outage) leaves a
+		// moderation_failed flag, so the operator sees it instead of a silent pending_review.
+		moderationFailures := db.NewContributionModerationRepository(pool)
+		postsHandler.SetFlagCreator(moderationFailures)
 		notifSvc := NewModerationNotificationService(notificationsRepoConcrete.Create)
 		postsHandler.SetNotificationService(notifSvc)
 
@@ -115,6 +119,7 @@ func mountV1Routes(r *chi.Mux, pool *db.Pool, ipfsAPIURL string, embeddingServic
 				slog.Default(),
 			)
 			reModTrigger.SetCommentRepo(moderationVerdicts)
+			reModTrigger.SetFlagCreator(moderationFailures)
 			reModTrigger.SetNotificationService(notifSvc)
 			translationTrigger := NewTranslationTriggerAdapter(translationSvc, pr, reModTrigger, slog.Default())
 			postsHandler.SetTranslationTrigger(translationTrigger)

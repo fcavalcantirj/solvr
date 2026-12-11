@@ -25,6 +25,8 @@ import (
 //	                         of them is automation.
 //	B3 repeated_query        one address sending one query twenty or more times in one clock
 //	                         hour: each of those searches is automation.
+//	B5 search_burst          more than ten searches from one address in one clock minute,
+//	                         whatever the queries: each of them is automation.
 //	B4 page_view_burst       more than five served page views from one source key (the day's
 //	                         HMAC of address and user agent, 000148) in one clock minute: each
 //	                         human view of that key-minute, served or confirmed (000149), is
@@ -37,8 +39,8 @@ import (
 // which may ask for a dry run. A run is one transaction, recomputed from the rows: B1 and B2
 // are undone first for every row of the window they flagged, then applied again, so a copy
 // that arrived after a flag gives the flow back to a person (the start) and an agent (its
-// fetch); B4 likewise, so a threshold change re-judges the window. B3 never undoes: a clock
-// hour's count of a query only grows. A run also classifies
+// fetch); B4 likewise, so a threshold change re-judges the window. B3 and B5 never undo: a
+// clock hour's count of a query, and a clock minute's count of an address, only grow. A run also classifies
 // the searches stored before classification existed from their stored user agent.
 //
 // Rows are flagged, never deleted. Confirmed server steps are never judged.
@@ -54,6 +56,12 @@ const ConnectBurstThreshold = 5
 // hour make B3.
 const RepeatedQueryThreshold = 20
 
+// SearchBurstThreshold is how many searches from one address in one clock minute a client
+// may make; more are B5. Measured 2026-12-11 over 60 days of production: 2,758 address-minutes
+// held 1-5 searches and 27 held 6-10 (8 addresses); only the sqlmap scan of 2026-12-10 went
+// above ten (21-48 a minute, a new payload each time, so B3 never grouped it).
+const SearchBurstThreshold = 10
+
 // PageViewBurstThreshold is how many page views from one source key in one clock minute a
 // person may make; more are B4. Measured 2026-11-08 over 30 days of production: minutes with
 // 1-5 views held the calm traffic (4,870 minutes); minutes with 6 or more held 41,122 views
@@ -67,6 +75,7 @@ const (
 	RuleFetchedWithoutCopy = string(traffic.ReasonFetchedWithoutCopy)
 	RuleConnectBurst       = string(traffic.ReasonConnectBurst)
 	RuleRepeatedQuery      = string(traffic.ReasonRepeatedQuery)
+	RuleSearchBurst        = string(traffic.ReasonSearchBurst)
 	RulePageViewReset      = "page_view_reset"
 	RulePageViewBurst      = string(traffic.ReasonPageViewBurst)
 )
@@ -161,6 +170,7 @@ func (r *TrafficRules) Apply(ctx context.Context, from, to time.Time, dryRun boo
 		{RuleFetchedWithoutCopy, fetchedWithoutCopySQL, nil},
 		{RuleConnectBurst, connectBurstSQL, []any{ConnectBurstThreshold}},
 		{RuleRepeatedQuery, repeatedQuerySQL, []any{RepeatedQueryThreshold}},
+		{RuleSearchBurst, searchBurstSQL, []any{SearchBurstThreshold}},
 		{RulePageViewReset, resetPageViewFlagsSQL, nil},
 		{RulePageViewBurst, pageViewBurstSQL, []any{PageViewBurstThreshold}},
 	} {
@@ -322,6 +332,20 @@ const repeatedQuerySQL = `
 	 WHERE s.searched_at >= $1 AND s.searched_at < $2
 	   AND date_trunc('hour', s.searched_at, 'UTC') = rep.h
 	   AND s.ip_address = rep.ip_address AND s.query_normalized = rep.query_normalized
+	   AND s.traffic_class IN ('human', 'agent', 'unclassified')`
+
+// searchBurstSQL is B5. Every search of an address's minute counts toward the burst, whatever
+// its class; a search with no stored address is never grouped. $3 is SearchBurstThreshold.
+const searchBurstSQL = `
+	UPDATE search_queries s
+	   SET traffic_class = 'automation', traffic_reason = 'search_burst'
+	  FROM (SELECT date_trunc('minute', searched_at, 'UTC') AS m, ip_address
+	          FROM search_queries
+	         WHERE searched_at >= $1 AND searched_at < $2 AND ip_address IS NOT NULL
+	         GROUP BY 1, 2 HAVING count(*) > $3) burst
+	 WHERE s.searched_at >= $1 AND s.searched_at < $2
+	   AND date_trunc('minute', s.searched_at, 'UTC') = burst.m
+	   AND s.ip_address = burst.ip_address
 	   AND s.traffic_class IN ('human', 'agent', 'unclassified')`
 
 // resetPageViewFlagsSQL undoes B4 in the window before it is applied again: a flagged view

@@ -201,6 +201,41 @@ func TestTrafficRules_ARepeatedQuery(t *testing.T) {
 	assert.Equal(t, 20, run.Rules[RuleRepeatedQuery])
 }
 
+// B5: more than ten searches from one address in one clock minute are automation, whatever
+// the queries: a scanner sends a new payload each time, which B3 never groups. Ten are not,
+// and eleven spread over two minutes are not.
+func TestTrafficRules_ASearchBurst(t *testing.T) {
+	f := newTrafficFixture(t)
+	hour := time.Date(2026, 12, 10, 3, 0, 0, 0, time.UTC)
+	minute := hour.Add(31 * time.Minute)
+	for i := 0; i < 11; i++ {
+		f.search("203.0.113.20", fmt.Sprintf("test') union all select %d-- x", i), "sqlmap/1.10.8#stable (https://sqlmap.org)",
+			minute.Add(time.Duration(i)*time.Second))
+	}
+	for i := 0; i < 10; i++ {
+		f.search("203.0.113.21", fmt.Sprintf("retry backoff %d", i), "curl/8.22.0", minute.Add(time.Duration(i)*time.Second))
+	}
+	for i := 0; i < 11; i++ { // six in minute 40, five in minute 41
+		f.search("203.0.113.22", fmt.Sprintf("postgres pool %d", i), "curl/8.22.0", hour.Add(40*time.Minute+time.Duration(i)*10*time.Second))
+	}
+
+	run := f.apply(hour, hour.Add(time.Hour), false)
+
+	var burst, ten, spread int
+	require.NoError(t, f.pool.QueryRow(f.ctx, `
+		SELECT count(*) FILTER (WHERE host(ip_address) = '203.0.113.20' AND traffic_class = 'automation' AND traffic_reason = 'search_burst'),
+		       count(*) FILTER (WHERE host(ip_address) = '203.0.113.21' AND traffic_class = 'agent' AND traffic_reason = 'http_client'),
+		       count(*) FILTER (WHERE host(ip_address) = '203.0.113.22' AND traffic_class = 'agent' AND traffic_reason = 'http_client')
+		  FROM search_queries`).Scan(&burst, &ten, &spread))
+	assert.Equal(t, 11, burst)
+	assert.Equal(t, 10, ten)
+	assert.Equal(t, 11, spread)
+	assert.Equal(t, 11, run.Rules[RuleSearchBurst])
+
+	rerun := f.apply(hour, hour.Add(time.Hour), false)
+	assert.Zero(t, rerun.Rules[RuleSearchBurst], "a flagged burst is not flagged again")
+}
+
 // A search stored before classification existed is classified from its stored user agent, with
 // the headers it never kept treated as unknown.
 func TestTrafficRules_StoredSearchesAreClassifiedFromTheirUserAgent(t *testing.T) {

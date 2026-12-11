@@ -19,12 +19,16 @@ type recordingModerator struct {
 	mu      sync.Mutex
 	inputs  []handlers.ModerationInput
 	results []*handlers.ModerationResult
+	fail    error
 }
 
 func (m *recordingModerator) ModerateContent(_ context.Context, in handlers.ModerationInput) (*handlers.ModerationResult, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.inputs = append(m.inputs, in)
+	if m.fail != nil {
+		return nil, m.fail
+	}
 	if len(m.results) == 0 {
 		return approved(), nil
 	}
@@ -38,6 +42,13 @@ func (m *recordingModerator) GetCalls() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return len(m.inputs)
+}
+
+// FailWith makes every moderation call fail with err, the way a revoked Groq key does.
+func (m *recordingModerator) FailWith(err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.fail = err
 }
 
 // QueueResults sets the next verdicts, in order.
@@ -87,7 +98,13 @@ const (
 // waitForValue polls query until it returns want, failing after 5s (moderation is async).
 func waitForValue(t *testing.T, pool *db.Pool, want, query string, args ...any) {
 	t.Helper()
-	deadline := time.Now().Add(waitTimeout)
+	waitForValueWithin(t, waitTimeout, pool, want, query, args...)
+}
+
+// waitForValueWithin is waitForValue with its own timeout, for paths that sleep between retries.
+func waitForValueWithin(t *testing.T, timeout time.Duration, pool *db.Pool, want, query string, args ...any) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
 	var got string
 	for time.Now().Before(deadline) {
 		if err := pool.QueryRow(context.Background(), query, args...).Scan(&got); err == nil && got == want {

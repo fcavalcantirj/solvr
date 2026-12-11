@@ -128,6 +128,7 @@ func NewRouter(pool *db.Pool, hubMgr *hub.HubManager, registry *hub.PresenceRegi
 			adminPostRepo,
 			slog.Default(),
 		)
+		adminTrigger.SetFlagCreator(db.NewContributionModerationRepository(pool))
 		translationJob := jobs.NewTranslationJob(adminPostRepo, adminPostRepo, translationSvc, adminTrigger,
 			jobs.DefaultTranslationBatchSize, 0)
 		adminHandler.SetTranslationJobRunner(translationJob)

@@ -53,6 +53,10 @@ const (
 	ReasonConnectBurst Reason = "connect_burst"
 	// ReasonRepeatedQuery is B3: one address sent one query twenty or more times in one clock hour.
 	ReasonRepeatedQuery Reason = "repeated_query"
+	// ReasonSearchBurst is B5: more than ten searches from one address in one clock minute
+	// (db.SearchBurstThreshold), whatever the queries; a scanner's new payload each time is never
+	// one repeated query.
+	ReasonSearchBurst Reason = "search_burst"
 	// ReasonPageViewBurst is B4: more than five page views from one source key in one minute
 	// (db.PageViewBurstThreshold); a browser does not open six pages in a minute, a script does.
 	ReasonPageViewBurst Reason = "page_view_burst"
@@ -65,7 +69,7 @@ const (
 var Reasons = []Reason{
 	ReasonDeclaredBot, ReasonHeadlessMarker, ReasonImpossibleUA, ReasonAgentCredential, ReasonAssistantUA,
 	ReasonNoBrowserHeaders, ReasonBrowser, ReasonHTTPClient, ReasonFetchedWithoutCopy, ReasonConnectBurst,
-	ReasonRepeatedQuery, ReasonPageViewBurst, ReasonPageViewBurstLegacy,
+	ReasonRepeatedQuery, ReasonSearchBurst, ReasonPageViewBurst, ReasonPageViewBurstLegacy,
 }
 
 // Surface is where a request was measured.

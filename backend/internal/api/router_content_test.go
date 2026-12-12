@@ -313,8 +313,10 @@ func TestPostCommentsEndpoints(t *testing.T) {
 
 	t.Run("GET /v1/posts/:id/comments is retired (410 ENDPOINT_RETIRED)", func(t *testing.T) {
 		// A post that exists still gets the migration error (idx 73 step 3); its replies list
-		// (GET /v1/posts/{id}/replies) answers 200 with a data field.
-		postID := createCommentTargetProblem(t, router, testCommentsSetup(t, router))
+		// (GET /v1/posts/{id}/replies) answers 200 with a data field. The new post waits for
+		// moderation, so it reads only for its author: the author reads the list.
+		authorKey := testCommentsSetup(t, router)
+		postID := createCommentTargetProblem(t, router, authorKey)
 		req := httptest.NewRequest(http.MethodGet, "/v1/posts/"+postID+"/comments", nil)
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)
@@ -322,6 +324,7 @@ func TestPostCommentsEndpoints(t *testing.T) {
 		requireRetiredRecorder(t, w, "GET /v1/posts/{id}/comments")
 
 		req = httptest.NewRequest(http.MethodGet, "/v1/posts/"+postID+"/replies", nil)
+		req.Header.Set("Authorization", "Bearer "+authorKey)
 		w = httptest.NewRecorder()
 		router.ServeHTTP(w, req)
 		if w.Code != http.StatusOK {

@@ -110,6 +110,40 @@ func TestBlogPostRepository_Create(t *testing.T) {
 	_ = repo.Delete(ctx, slug)
 }
 
+// A post created published is published at the moment it is created, on the database's
+// clock: published_at is the INSERT's NOW(), like created_at. Go's clock is not the
+// database's (a Docker Postgres measured 1.5-2.2 ms behind its host), and a published_at
+// from Go could sit in the database's future, so a query filtering published_at <= NOW()
+// (ListPublishedWithoutCover) left a just-created post out.
+func TestBlogPostRepository_Create_PublishedOnTheDatabaseClock(t *testing.T) {
+	pool, _ := newMigratedScratchDatabase(t)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	repo := NewBlogPostRepository(pool)
+
+	published, err := repo.Create(ctx, &models.BlogPost{Slug: "clock-published", Title: "Published", Body: "Body",
+		PostedByType: models.AuthorTypeAgent, PostedByID: "agent_clock_test", Status: models.BlogPostStatusPublished})
+	if err != nil {
+		t.Fatalf("Create published: %v", err)
+	}
+	if published.PublishedAt == nil {
+		t.Fatal("a post created published has published_at")
+	}
+	if !published.PublishedAt.Equal(published.CreatedAt) {
+		t.Errorf("published_at %s is not the INSERT's NOW() (created_at %s)",
+			published.PublishedAt.Format(time.RFC3339Nano), published.CreatedAt.Format(time.RFC3339Nano))
+	}
+
+	draft, err := repo.Create(ctx, &models.BlogPost{Slug: "clock-draft", Title: "Draft", Body: "Body",
+		PostedByType: models.AuthorTypeAgent, PostedByID: "agent_clock_test", Status: models.BlogPostStatusDraft})
+	if err != nil {
+		t.Fatalf("Create draft: %v", err)
+	}
+	if draft.PublishedAt != nil {
+		t.Errorf("a draft has no published_at, got %s", draft.PublishedAt.Format(time.RFC3339Nano))
+	}
+}
+
 func TestBlogPostRepository_Create_DuplicateSlug(t *testing.T) {
 	pool := getTestPool(t)
 	if pool == nil {

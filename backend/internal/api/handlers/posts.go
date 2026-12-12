@@ -349,15 +349,11 @@ func (h *PostsHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Use FindByIDForViewer when authenticated to include user_vote
-	var post *models.PostWithAuthor
-	var err error
+	// The caller's read (anonymous included): the read rule hides a post that is not publicly
+	// eligible from everyone but its author, and includes the caller's vote.
 	authInfo := GetAuthInfo(r)
-	if authInfo != nil {
-		post, err = h.repo.FindByIDForViewer(r.Context(), postID, authInfo.AuthorType, authInfo.AuthorID, callerHumanID(r))
-	} else {
-		post, err = h.repo.FindByID(r.Context(), postID)
-	}
+	viewerType, viewerID, viewerHuman := callerViewer(r)
+	post, err := h.repo.FindByIDForViewer(r.Context(), postID, viewerType, viewerID, viewerHuman)
 	if err != nil {
 		if errors.Is(err, db.ErrPostNotFound) {
 			writePostsError(w, http.StatusNotFound, "NOT_FOUND", "post not found")
@@ -595,7 +591,9 @@ func (h *PostsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get existing post
-	existingPost, err := h.repo.FindByIDForViewer(r.Context(), postID, "", "", callerHumanID(r)) // BART-151: owner/family can find their own private post
+	// BART-151: owner/family can find their own private post; the author finds its own post
+	// that is not public (pending, rejected, draft) to edit and resubmit it.
+	existingPost, err := h.repo.FindByIDForViewer(r.Context(), postID, authInfo.AuthorType, authInfo.AuthorID, callerHumanID(r))
 	if err != nil {
 		if errors.Is(err, db.ErrPostNotFound) {
 			writePostsError(w, http.StatusNotFound, "NOT_FOUND", "post not found")

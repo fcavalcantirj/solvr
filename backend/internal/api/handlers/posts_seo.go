@@ -7,7 +7,6 @@ import (
 
 	"github.com/fcavalcantirj/solvr/internal/api/response"
 	"github.com/fcavalcantirj/solvr/internal/db"
-	"github.com/fcavalcantirj/solvr/internal/models"
 	"github.com/fcavalcantirj/solvr/internal/seo"
 	"github.com/go-chi/chi/v5"
 )
@@ -29,13 +28,8 @@ type PostSEO struct {
 // apart from the post read so the post contract and its consumers stay as they are.
 func (h *PostsHandler) GetSEO(w http.ResponseWriter, r *http.Request) {
 	postID := chi.URLParam(r, "id")
-	var post *models.PostWithAuthor
-	var err error
-	if authInfo := GetAuthInfo(r); authInfo != nil {
-		post, err = h.repo.FindByIDForViewer(r.Context(), postID, authInfo.AuthorType, authInfo.AuthorID, callerHumanID(r))
-	} else {
-		post, err = h.repo.FindByID(r.Context(), postID)
-	}
+	viewerType, viewerID, viewerHuman := callerViewer(r)
+	post, err := h.repo.FindByIDForViewer(r.Context(), postID, viewerType, viewerID, viewerHuman)
 	if err != nil {
 		if errors.Is(err, db.ErrPostNotFound) {
 			writePostsError(w, http.StatusNotFound, "NOT_FOUND", "post not found")

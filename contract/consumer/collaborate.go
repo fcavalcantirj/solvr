@@ -144,6 +144,12 @@ func (c *consumer) postAndReply(ctx context.Context, rep *report) error {
 	p := postOf(post.Data)
 	rep.Post = &p
 
+	// A new public post waits for moderation, and until it is approved it reads only for its
+	// author (SPEC.md "Publication vs. moderation"): the executor replies once it can read it.
+	if err := step("waitForModeration", waitReadable(ctx, c.executor, p.ID)); err != nil {
+		return err
+	}
+
 	first, err := c.executor.CreateReply(ctx, p.ID, solvr.CreateReplyRequest{
 		Body: "Executor of " + c.run + ": PAUSE held every client and the failover took four seconds.",
 	})
@@ -250,4 +256,24 @@ func tokenPrefix(token string) string {
 		return prefix
 	}
 	return "unexpected"
+}
+
+// waitReadable polls the post as reader until it answers, for at most 30 s: the time a new
+// post waits for moderation before anyone but its author can read and reply to it.
+func waitReadable(ctx context.Context, reader *solvr.Client, postID string) error {
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		_, err := reader.GetPost(ctx, postID)
+		if err == nil {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("post %s was not readable after 30 s: %w", postID, err)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
 }

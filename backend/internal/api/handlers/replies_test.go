@@ -111,7 +111,7 @@ func (m *MockRepliesRepository) Vote(_ context.Context, _, _, _, _ string) error
 	return m.voteErr
 }
 
-func (m *MockRepliesRepository) PostVisibleTo(_ context.Context, _, callerHuman string) (bool, error) {
+func (m *MockRepliesRepository) PostVisibleTo(_ context.Context, _ string, _ models.AuthorType, _, callerHuman string) (bool, error) {
 	m.visibleCaller = &callerHuman
 	if m.postVisibleErr != nil {
 		return false, m.postVisibleErr

@@ -86,7 +86,7 @@ func TestPostVisibleTo_FollowsTheSinglePostReadRule(t *testing.T) {
 		{"malformed id", "not-a-valid-id", "", false},
 		{"empty id", "", owner, false},
 	}
-	checkers := map[string]func(ctx context.Context, postID, callerHuman string) (bool, error){
+	checkers := map[string]func(ctx context.Context, postID string, viewerType models.AuthorType, viewerID, callerHuman string) (bool, error){
 		"PostRepository.VisibleTo":      NewPostRepository(pool).VisibleTo,
 		"ReplyRepository.PostVisibleTo": NewReplyRepository(pool).PostVisibleTo,
 		"ViewsRepository.PostVisibleTo": NewViewsRepository(pool).PostVisibleTo,
@@ -94,7 +94,7 @@ func TestPostVisibleTo_FollowsTheSinglePostReadRule(t *testing.T) {
 	for name, visible := range checkers {
 		for _, tc := range cases {
 			t.Run(name+"/"+tc.name, func(t *testing.T) {
-				got, err := visible(ctx, tc.postID, tc.caller)
+				got, err := visible(ctx, tc.postID, "", "", tc.caller)
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
 				}

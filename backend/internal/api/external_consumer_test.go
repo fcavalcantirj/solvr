@@ -46,7 +46,9 @@ func TestExternalConsumer_CleanSchema(t *testing.T) {
 	executorID, executorKey := registerConsumerAgent(t, ts.URL, "consumer_executor")
 	env := consumerEnv(ts.URL, run, plannerKey, executorKey)
 
+	stopModerating := moderateConsumerPosts(t, pool, plannerID)
 	rep := runExternalConsumer(t, bin, "collaborate", env)
+	stopModerating()
 	requireConsumerCollaborated(t, pool, rep, plannerID, executorID, run)
 	require.Nil(t, rep.Existing, "no existing content was named")
 
@@ -147,7 +149,9 @@ func TestExternalConsumer_UpgradedSchema(t *testing.T) {
 	env["SOLVR_EXISTING_POST"] = seed.question
 	env["SOLVR_EXISTING_ROOM"] = seed.roomSlug
 
+	stopModerating := moderateConsumerPosts(t, pool, seed.agentID)
 	rep := runExternalConsumer(t, bin, "collaborate", env)
+	stopModerating()
 	requireConsumerCollaborated(t, pool, rep, seed.agentID, executorID, run)
 	var backfilled bool
 	require.NoError(t, pool.QueryRow(ctx, `SELECT key_sha256 IS NOT NULL FROM agents WHERE id = $1`, seed.agentID).Scan(&backfilled))

@@ -154,9 +154,10 @@ func TestGetPost_IncludesUserVote_Authenticated(t *testing.T) {
 	}
 }
 
-// TestGetPost_Anonymous_UsesFindByID tests that anonymous GET /v1/posts/:id
-// uses FindByID (not FindByIDForViewer) and omits user_vote.
-func TestGetPost_Anonymous_UsesFindByID(t *testing.T) {
+// TestGetPost_Anonymous_ReadsAsAnEmptyViewer tests that anonymous GET /v1/posts/:id reads
+// through FindByIDForViewer with an empty viewer, the caller's read whose rule hides a post that
+// is not publicly eligible, never through FindByID, the platform read that shows every post.
+func TestGetPost_Anonymous_ReadsAsAnEmptyViewer(t *testing.T) {
 	repo := &MockPostsRepoWithViewerTracking{}
 	post := createTestPost("post-123", "Test Post", models.PostTypePost)
 	repo.post = &post
@@ -176,12 +177,14 @@ func TestGetPost_Anonymous_UsesFindByID(t *testing.T) {
 		t.Fatalf("expected status 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	// Verify FindByID was called (not FindByIDForViewer)
-	if repo.findByIDForViewerCalled {
-		t.Error("expected FindByID to be called for anonymous request, but FindByIDForViewer was called")
+	if repo.findByIDCalled {
+		t.Error("an anonymous read must not use FindByID, which ignores moderation")
 	}
-	if !repo.findByIDCalled {
-		t.Error("expected FindByID to be called for anonymous request")
+	if !repo.findByIDForViewerCalled {
+		t.Fatal("expected FindByIDForViewer for an anonymous request")
+	}
+	if repo.calledViewerType != "" || repo.calledViewerID != "" {
+		t.Errorf("an anonymous read has an empty viewer, got %q/%q", repo.calledViewerType, repo.calledViewerID)
 	}
 }
 

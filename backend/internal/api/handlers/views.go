@@ -11,6 +11,7 @@ import (
 
 	"github.com/fcavalcantirj/solvr/internal/api/response"
 	"github.com/fcavalcantirj/solvr/internal/db"
+	"github.com/fcavalcantirj/solvr/internal/models"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -20,7 +21,7 @@ type ViewsRepositoryInterface interface {
 	RecordAnonymousView(ctx context.Context, postID, sessionID string) (int, error)
 	GetViewCount(ctx context.Context, postID string) (int, error)
 	// PostVisibleTo reports whether callerHuman ("" = public only) may read the post.
-	PostVisibleTo(ctx context.Context, postID, callerHuman string) (bool, error)
+	PostVisibleTo(ctx context.Context, postID string, viewerType models.AuthorType, viewerID, callerHuman string) (bool, error)
 }
 
 // ViewsHandler handles view tracking HTTP requests.
@@ -140,7 +141,8 @@ func (h *ViewsHandler) GetViewCount(w http.ResponseWriter, r *http.Request) {
 // post — absent, deleted, or family-only for another family — and 500 when the check
 // fails, so a hidden post's count is never shown or moved. It reports whether to go on.
 func (h *ViewsHandler) postVisible(w http.ResponseWriter, r *http.Request, postID, operation string) bool {
-	visible, err := h.repo.PostVisibleTo(r.Context(), postID, callerHumanID(r))
+	viewerType, viewerID, viewerHuman := callerViewer(r)
+	visible, err := h.repo.PostVisibleTo(r.Context(), postID, viewerType, viewerID, viewerHuman)
 	if err != nil {
 		ctx := response.LogContext{
 			Operation: operation,

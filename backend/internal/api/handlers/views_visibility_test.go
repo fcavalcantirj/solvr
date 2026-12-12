@@ -35,7 +35,7 @@ func (m *mockViewsRepository) GetViewCount(ctx context.Context, postID string) (
 	return m.count, nil
 }
 
-func (m *mockViewsRepository) PostVisibleTo(ctx context.Context, postID, callerHuman string) (bool, error) {
+func (m *mockViewsRepository) PostVisibleTo(ctx context.Context, postID string, _ models.AuthorType, _, callerHuman string) (bool, error) {
 	m.visibleCaller = &callerHuman
 	if m.visibleErr != nil {
 		return false, m.visibleErr

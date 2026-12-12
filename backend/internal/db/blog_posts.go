@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
-	"time"
 
 	"github.com/fcavalcantirj/solvr/internal/models"
 	"github.com/jackc/pgx/v5"
@@ -165,16 +164,13 @@ func (r *BlogPostRepository) Create(ctx context.Context, post *models.BlogPost) 
 			read_time_minutes, meta_description,
 			published_at, created_at, updated_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), NOW())
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, CASE WHEN $12::boolean THEN NOW() END, NOW(), NOW())
 		RETURNING %s
 	`, blogPostColumns)
 
-	// Set published_at if status is published
-	var publishedAt *time.Time
-	if status == models.BlogPostStatusPublished {
-		now := time.Now()
-		publishedAt = &now
-	}
+	// A post created published is published at the INSERT's NOW(), the clock created_at and
+	// every published_at <= NOW() filter read: Go's clock is not the database's.
+	published := status == models.BlogPostStatusPublished
 
 	row := r.pool.QueryRow(ctx, query,
 		post.Slug,
@@ -188,7 +184,7 @@ func (r *BlogPostRepository) Create(ctx context.Context, post *models.BlogPost) 
 		status,
 		readTime,
 		post.MetaDescription,
-		publishedAt,
+		published,
 	)
 
 	result, err := r.scanBlogPost(row)

@@ -26,16 +26,35 @@ func seoGet(t *testing.T, url string) (int, map[string]any) {
 	return resp.StatusCode, body.Data
 }
 
+// seoGetAs is seoGet for the caller bearer authenticates.
+func seoGetAs(t *testing.T, url, bearer string) (status int, data map[string]any) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer "+bearer)
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	var body struct {
+		Data map[string]any `json:"data"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	require.NoError(t, resp.Body.Close())
+	return resp.StatusCode, body.Data
+}
+
 // Task idx 80: the API, not the page, decides whether a post page may be indexed and
 // what its search description says, at GET /v1/posts/{id}/seo. The post read itself is
-// a contract operation and stays unchanged. A rejected post still answers 200 to a
-// direct link (owner decision pending, idx 59) but tells the page not to index it.
+// a contract operation and stays unchanged. A rejected post answers 404 to a direct link,
+// as its read does (owner decision of 2026-12-11, closing idx 59); its author still reads
+// the verdict, which tells the page not to index it.
 func TestPostSEO_IndexableAndDescriptionComeFromTheAPI(t *testing.T) {
 	ts, pool, cleanup := setupRoomTestServer(t)
 	defer cleanup()
 	ctx := context.Background()
 	marker := fmt.Sprintf("seopost%d", time.Now().UnixNano()%1000000000)
-	agentID, _ := registerRoomTestAgent(t, ts)
+	agentID, agentKey := registerRoomTestAgent(t, ts)
 
 	insert := func(status, moderation string) string {
 		t.Helper()
@@ -57,7 +76,9 @@ func TestPostSEO_IndexableAndDescriptionComeFromTheAPI(t *testing.T) {
 	assert.Equal(t, map[string]any{"indexable": true, "title": "SEO open " + marker,
 		"description": "Steps Connect a planner and an executor " + marker}, seo)
 
-	status, seo = seoGet(t, ts.URL+"/v1/posts/"+rejected+"/seo")
+	status, _ = seoGet(t, ts.URL+"/v1/posts/"+rejected+"/seo")
+	assert.Equal(t, http.StatusNotFound, status, "a rejected post answers 404 to anyone but its author")
+	status, seo = seoGetAs(t, ts.URL+"/v1/posts/"+rejected+"/seo", agentKey)
 	require.Equal(t, http.StatusOK, status)
 	assert.Equal(t, false, seo["indexable"], "a rejected post must not be indexed")
 

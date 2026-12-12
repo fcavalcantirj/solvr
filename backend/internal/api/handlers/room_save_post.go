@@ -22,7 +22,9 @@ type outcomePostRepo interface {
 	Create(ctx context.Context, post *models.Post) (*models.Post, error)
 	FindByIdempotencyKey(ctx context.Context, authorType, authorID, key string) (*models.PostWithAuthor, error)
 	FindPublishedBySourceRoom(ctx context.Context, roomID string) ([]*models.PostWithAuthor, error)
-	FindByIDForViewer(ctx context.Context, id string, viewerType models.AuthorType, viewerID string, callerHuman string) (*models.PostWithAuthor, error)
+	// FindByID is the platform read of a public post whatever its moderation: the approval
+	// reads the room's own outcome, a draft, after it has checked the room owner itself.
+	FindByID(ctx context.Context, id string) (*models.PostWithAuthor, error)
 	SubmitDraftOutcomeForModeration(ctx context.Context, postID string) (bool, error)
 }
 
@@ -288,7 +290,7 @@ func (h *RoomSavePostHandler) ApprovePublication(w http.ResponseWriter, r *http.
 		writePostsError(w, http.StatusForbidden, "FORBIDDEN", "only the room owner can approve publication")
 		return
 	}
-	post, err := h.posts.FindByIDForViewer(r.Context(), postID, "", "", "")
+	post, err := h.posts.FindByID(r.Context(), postID)
 	if err != nil {
 		if errors.Is(err, db.ErrPostNotFound) {
 			writePostsError(w, http.StatusNotFound, "NOT_FOUND", "post not found")
@@ -315,7 +317,7 @@ func (h *RoomSavePostHandler) ApprovePublication(w http.ResponseWriter, r *http.
 		writePostsError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "failed to publish outcome")
 		return
 	}
-	current, err := h.posts.FindByIDForViewer(r.Context(), postID, "", "", "")
+	current, err := h.posts.FindByID(r.Context(), postID)
 	if err != nil {
 		writePostsError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "failed to load published post")
 		return

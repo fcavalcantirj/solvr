@@ -299,6 +299,50 @@ func runExternalConsumer(t *testing.T, bin, phase string, env map[string]string)
 // approveConsumerPost plays the moderator: UpdateStatus(open) is the only path that
 // publishes a post and approves it (BART-583); without a moderation service configured a
 // new post waits in pending_review, where search does not show it.
+// moderateConsumerPosts plays the moderator, which the consumer's server does not wire: while
+// the consumer runs, it approves each post authorID leaves pending review, as moderation does
+// in production within seconds. A new public post reads only for its author until then, so the
+// consumer's executor waits for it before replying. stop ends it.
+func moderateConsumerPosts(t *testing.T, pool *db.Pool, authorID string) (stop func()) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	posts := db.NewPostRepository(pool)
+	go func() {
+		defer close(done)
+		for {
+			var pending []string
+			rows, err := pool.Query(ctx, `SELECT id::text FROM posts
+			                               WHERE posted_by_type = 'agent' AND posted_by_id = $1 AND status = 'pending_review'`, authorID)
+			if err == nil {
+				for rows.Next() {
+					var id string
+					if rows.Scan(&id) == nil {
+						pending = append(pending, id)
+					}
+				}
+				rows.Close()
+			} else if ctx.Err() == nil {
+				t.Errorf("read the consumer's pending posts: %v", err)
+			}
+			for _, id := range pending {
+				if err := posts.UpdateStatus(ctx, id, models.PostStatusOpen); err != nil && ctx.Err() == nil {
+					t.Errorf("approve the consumer's post %s: %v", id, err)
+				}
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
+
 func approveConsumerPost(t *testing.T, pool *db.Pool, postID string) {
 	t.Helper()
 	require.NoError(t, db.NewPostRepository(pool).UpdateStatus(context.Background(), postID, models.PostStatusOpen))

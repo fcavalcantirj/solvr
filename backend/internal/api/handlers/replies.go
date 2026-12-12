@@ -34,7 +34,7 @@ type RepliesRepositoryInterface interface {
 	GetUserVote(ctx context.Context, replyID, voterType, voterID string) (*string, error)
 	// PostVisibleTo applies the GET /v1/posts/{id} read rule, so a reply surface answers
 	// 404 for a post the caller may not read (absent, deleted, or another family's).
-	PostVisibleTo(ctx context.Context, postID, callerHuman string) (bool, error)
+	PostVisibleTo(ctx context.Context, postID string, viewerType models.AuthorType, viewerID, callerHuman string) (bool, error)
 }
 
 // RepliesHandler serves the one create/list/update/delete/vote reply API family
@@ -365,7 +365,8 @@ func (h *RepliesHandler) replyReadable(w http.ResponseWriter, r *http.Request, p
 }
 
 func (h *RepliesHandler) checkPostVisible(w http.ResponseWriter, r *http.Request, postID, notFound string) bool {
-	visible, err := h.repo.PostVisibleTo(r.Context(), postID, callerHumanID(r))
+	viewerType, viewerID, viewerHuman := callerViewer(r)
+	visible, err := h.repo.PostVisibleTo(r.Context(), postID, viewerType, viewerID, viewerHuman)
 	if err != nil {
 		h.logger.Error("post visibility check failed", "error", err, "postID", postID)
 		writeRepliesError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "failed to load post")

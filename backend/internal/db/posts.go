@@ -265,23 +265,29 @@ func (r *PostRepository) Create(ctx context.Context, post *models.Post) (*models
 	return created, nil
 }
 
-// FindByID returns a single post by ID with author information.
-// Returns ErrPostNotFound if the post doesn't exist or is soft-deleted.
-// UserVote is always nil (no viewer context). Use FindByIDForViewer for authenticated lookups.
+// FindByID returns a single public post by ID with author information, whatever its
+// moderation: the platform's own reads use it (the operator's moderation decision, a room
+// owner's approval of the room's outcome), each after its own authorization.
+// Returns ErrPostNotFound if the post doesn't exist, is soft-deleted or is family-only.
+// UserVote is always nil (no viewer context). A caller's read goes through FindByIDForViewer.
 func (r *PostRepository) FindByID(ctx context.Context, id string) (*models.PostWithAuthor, error) {
-	return r.findByIDInternal(ctx, id, "", "", "")
+	return r.findByIDInternal(ctx, id, "", "", "", false)
 }
 
-// FindByIDForViewer returns a single post by ID with the viewer's vote included.
-// If viewerType/viewerID are empty, behaves identically to FindByID.
+// FindByIDForViewer returns a single post by ID as the caller reads it, under the read rule of
+// GET /v1/posts/{id} (readablePostClause): a post that is not publicly eligible reads only for
+// its author (viewerType, viewerID) or the human who owns the author agent (callerHuman).
+// All three "" is an anonymous read. The viewer's vote is included when viewerType and
+// viewerID are set.
 func (r *PostRepository) FindByIDForViewer(ctx context.Context, id string, viewerType models.AuthorType, viewerID string, callerHuman string) (*models.PostWithAuthor, error) {
-	return r.findByIDInternal(ctx, id, viewerType, viewerID, callerHuman)
+	return r.findByIDInternal(ctx, id, viewerType, viewerID, callerHuman, true)
 }
 
 // findByIDInternal is the shared implementation for FindByID and FindByIDForViewer.
 // callerHuman is the caller's family human UUID for visibility scoping ("" = public-only);
 // a family post the caller may not see yields no row → ErrPostNotFound (404, existence hidden).
-func (r *PostRepository) findByIDInternal(ctx context.Context, id string, viewerType models.AuthorType, viewerID string, callerHuman string) (*models.PostWithAuthor, error) {
+// readRule applies readablePostClause (the caller's read) instead of the visibility rule alone.
+func (r *PostRepository) findByIDInternal(ctx context.Context, id string, viewerType models.AuthorType, viewerID, callerHuman string, readRule bool) (*models.PostWithAuthor, error) {
 	var viewerVoteColumn, viewerVoteJoin string
 	var args []any
 
@@ -295,11 +301,13 @@ func (r *PostRepository) findByIDInternal(ctx context.Context, id string, viewer
 		args = []any{id}
 	}
 
-	// BART-151: family-scoped visibility gate.
-	visClause := "p.visibility = 'public'"
-	if callerHuman != "" {
-		args = append(args, callerHuman)
-		visClause = fmt.Sprintf("(p.visibility = 'public' OR (p.owner_human_id IS NOT NULL AND p.owner_human_id = $%d::uuid))", len(args))
+	// BART-151: family-scoped visibility gate; a caller's read adds the moderation rule.
+	argNum := len(args) + 1
+	var visClause string
+	if readRule {
+		visClause = readablePostClause("p", PostViewer{Type: viewerType, ID: viewerID, Human: callerHuman}, &args, &argNum)
+	} else {
+		visClause = searchVisibilityClause("p", callerHuman, &args, &argNum)
 	}
 
 	query := fmt.Sprintf(`

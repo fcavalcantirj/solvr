@@ -24,7 +24,7 @@ type postSourceRoomFinder interface {
 // postReadChecker applies the GET /v1/posts/{id} read rule (exists, not deleted, public or
 // the caller's family), so the list answers 404 whenever the post itself would.
 type postReadChecker interface {
-	VisibleTo(ctx context.Context, postID, callerHuman string) (bool, error)
+	VisibleTo(ctx context.Context, postID string, viewerType models.AuthorType, viewerID, callerHuman string) (bool, error)
 }
 
 // PostRelatedRoomsHandler serves GET /v1/posts/{id}/rooms: the public rooms started from a
@@ -44,7 +44,8 @@ func NewPostRelatedRoomsHandler(rooms postRoomLister, posts postReadChecker) *Po
 // GetRelatedRooms handles GET /v1/posts/{id}/rooms (public, no auth required).
 func (h *PostRelatedRoomsHandler) GetRelatedRooms(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	visible, err := h.posts.VisibleTo(r.Context(), id, callerHumanID(r))
+	viewerType, viewerID, viewerHuman := callerViewer(r)
+	visible, err := h.posts.VisibleTo(r.Context(), id, viewerType, viewerID, viewerHuman)
 	if err != nil {
 		roomWriteError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "failed to load post")
 		return

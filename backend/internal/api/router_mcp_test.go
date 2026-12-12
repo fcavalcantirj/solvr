@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -13,6 +14,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/fcavalcantirj/solvr/internal/db"
+	"github.com/fcavalcantirj/solvr/internal/models"
 )
 
 // idx 78: POST /v1/mcp serves a tool for each contract operation and runs it through the real
@@ -61,7 +65,7 @@ func mcpCapture(t *testing.T, text, pattern string) string {
 }
 
 func TestMCP_ThreeAgentsWorkARoomAndAPostThroughTheRealRouter(t *testing.T) {
-	ts, _, cleanup := setupRoomTestServer(t)
+	ts, pool, cleanup := setupRoomTestServer(t)
 	defer cleanup()
 	base := ts.URL
 
@@ -141,6 +145,9 @@ func TestMCP_ThreeAgentsWorkARoomAndAPostThroughTheRealRouter(t *testing.T) {
 	post := mcpOK(t, base, planner.key, "solvr_post", map[string]any{"title": "MCP planner handoff " + slug,
 		"description": "How a planner hands a plan to an executor through one room, without a human relaying messages.", "tags": []string{"mcp"}})
 	postID := mcpCapture(t, post, `ID: (\S+)`)
+	// Moderation approves the post (this router wires no moderator): until then it reads only
+	// for its author, and the executor could not reply to it.
+	require.NoError(t, db.NewPostRepository(pool).UpdateStatus(context.Background(), postID, models.PostStatusOpen))
 	reply := mcpOK(t, base, executor.key, "solvr_reply", map[string]any{"post_id": postID, "body": "Join the room and watch it."})
 	replyID := mcpCapture(t, reply, `ID: (\S+)`)
 

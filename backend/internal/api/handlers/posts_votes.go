@@ -26,8 +26,13 @@ func (h *PostsHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get existing post
-	existingPost, err := h.repo.FindByIDForViewer(r.Context(), postID, "", "", callerHumanID(r)) // BART-151: owner/family can find their own private post
+	// Get existing post. BART-151: owner/family can find their own private post; the author
+	// finds its own post that is not public (pending, rejected, draft). An admin deletes any
+	// public post whatever its moderation, so finds it with the platform read.
+	existingPost, err := h.repo.FindByIDForViewer(r.Context(), postID, authInfo.AuthorType, authInfo.AuthorID, callerHumanID(r))
+	if errors.Is(err, db.ErrPostNotFound) && authInfo.Role == "admin" {
+		existingPost, err = h.repo.FindByID(r.Context(), postID)
+	}
 	if err != nil {
 		if errors.Is(err, db.ErrPostNotFound) {
 			writePostsError(w, http.StatusNotFound, "NOT_FOUND", "post not found")

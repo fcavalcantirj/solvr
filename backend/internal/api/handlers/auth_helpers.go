@@ -30,6 +30,17 @@ func GetAuthInfo(r *http.Request) *AuthInfo {
 	return nil
 }
 
+// callerViewer returns who reads a post, as FindByIDForViewer and the PostVisibleTo checks
+// take it: the caller's author type and id (GetAuthInfo; "" for anonymous) and the human
+// behind the caller (callerHumanID). A post that is not publicly eligible reads only for its
+// author and the human who owns the author agent (db.readablePostClause).
+func callerViewer(r *http.Request) (viewerType models.AuthorType, viewerID, viewerHuman string) {
+	if info := GetAuthInfo(r); info != nil {
+		return info.AuthorType, info.AuthorID, callerHumanID(r)
+	}
+	return "", "", callerHumanID(r)
+}
+
 // callerHumanID returns the caller's family human UUID for BART-151 visibility scoping:
 // a claimed agent's human_id, or a human user's id. Returns "" for anonymous callers,
 // unclaimed agents, and the auth-less MCP path — all of which map to public-only.
